@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F3A5F" />
+  <title>Método Franklin · Mi Día</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    /* ============ TOKENS ============ */
+    :root {
+      --navy: #1F3A5F;
+      --gold: #9C6B1E;
+      --cream: #F4EFE6;
+      --gray: #6B6B74;
+      --ocre: #7D6A3F;
+      --slate: #5B6B7D;
+      --dark: #3A3F4A;
+
+      --bg: #F4EFE6;
+      --surface: #FBF8F2;
+      --surface-2: #F0E9DC;
+      --ink: #23262B;
+      --ink-soft: #6B6B74;
+      --line: #E0D6C4;
+      --accent: #9C6B1E;
+      --primary: #1F3A5F;
+      --shadow: 0 2px 12px rgba(31, 58, 95, .08);
+      --shadow-lg: 0 8px 34px rgba(31, 58, 95, .16);
+      --radius: 16px;
+      --font-serif: Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html[data-theme="dark"] {
+      --bg: #1A1D22;
+      --surface: #23272E;
+      --surface-2: #2C313A;
+      --ink: #ECE6DA;
+      --ink-soft: #9AA0AB;
+      --line: #363C46;
+      --accent: #C89148;
+      --primary: #6E93C4;
+      --cream: #23272E;
+      --shadow: 0 2px 12px rgba(0,0,0,.3);
+      --shadow-lg: 0 8px 34px rgba(0,0,0,.5);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1,h2,h3,h4 { font-family: var(--font-serif); font-weight: 600; margin: 0; letter-spacing: .2px; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+    input, textarea, select { font-family: inherit; font-size: 16px; color: inherit; }
+
+    /* subtle paper texture */
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      opacity: .5;
+      background-image:
+        radial-gradient(circle at 25% 15%, rgba(156,107,30,.04), transparent 40%),
+        radial-gradient(circle at 80% 70%, rgba(31,58,95,.04), transparent 45%);
+    }
+
+    /* ============ LAYOUT ============ */
+    .app { max-width: 640px; margin: 0 auto; position: relative; z-index: 1; }
+    header.topbar {
+      position: sticky; top: 0; z-index: 40;
+      padding: calc(var(--safe-top) + 14px) 18px 12px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: saturate(140%) blur(12px);
+      -webkit-backdrop-filter: saturate(140%) blur(12px);
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .seal {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, var(--primary), #16273f);
+      color: #F4EFE6; display: grid; place-items: center;
+      font-family: var(--font-serif); font-size: 17px; font-weight: 700;
+      box-shadow: inset 0 0 0 2px rgba(244,239,230,.25), var(--shadow);
+    }
+    .brand h1 { font-size: 17px; line-height: 1.1; }
+    .brand small { color: var(--ink-soft); font-size: 11.5px; font-family: var(--font-sans); letter-spacing: .3px; }
+    .topbar-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+      color: var(--ink-soft); font-size: 19px; transition: background .15s, color .15s;
+    }
+    .icon-btn:hover, .icon-btn:active { background: var(--surface-2); color: var(--ink); }
+
+    main { padding: 18px 16px 120px; }
+
+    .view { display: none; animation: fade .25s ease; }
+    .view.active { display: block; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+    .section-title { font-size: 22px; margin-bottom: 4px; }
+    .section-sub { color: var(--ink-soft); font-size: 13.5px; margin-bottom: 18px; }
+
+    /* ============ MI DÍA ============ */
+    .day-summary {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px 18px; margin-bottom: 20px; box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 18px;
+    }
+    .ring { --p: 0; width: 76px; height: 76px; flex: 0 0 auto; position: relative; }
+    .ring svg { transform: rotate(-90deg); }
+    .ring .val {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      font-family: var(--font-serif); font-size: 20px; font-weight: 700; color: var(--primary);
+    }
+    .day-summary .meta h3 { font-size: 16px; }
+    .day-summary .meta p { margin: 3px 0 0; color: var(--ink-soft); font-size: 13px; }
+    .day-quote { font-family: var(--font-serif); font-style: italic; color: var(--gold); font-size: 13.5px; margin-top: 7px; }
+
+    .timeline { position: relative; padding-left: 6px; }
+    .block {
+      position: relative; display: grid; grid-template-columns: 66px 1fr; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .block .time-col { text-align: right; padding-top: 15px; }
+    .block .time-col .start { font-family: var(--font-serif); font-weight: 600; font-size: 15px; }
+    .block .time-col .end { color: var(--ink-soft); font-size: 12px; }
+    .block .time-col .dur { color: var(--ink-soft); font-size: 11px; margin-top: 2px; }
+
+    .block-card {
+      position: relative; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 14px 14px 18px; box-shadow: var(--shadow);
+      transition: transform .12s, box-shadow .12s;
+    }
+    .block-card::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+      background: var(--block-color, var(--primary));
+    }
+    .block-card.now {
+      border-color: color-mix(in srgb, var(--block-color) 55%, var(--line));
+      box-shadow: var(--shadow-lg);
+    }
+    .block-card.done { opacity: .62; }
+    .block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .block-title { font-family: var(--font-serif); font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .tag {
+      font-family: var(--font-sans); font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase;
+      color: #fff; background: var(--block-color); padding: 2px 7px; border-radius: 20px;
+    }
+    .block-desc { color: var(--ink-soft); font-size: 12.5px; margin-top: 5px; }
+    .now-badge {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
+      color: var(--block-color); text-transform: uppercase; letter-spacing: .6px; margin-top: 9px;
+    }
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--block-color); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--block-color) 50%,transparent);} 70%{box-shadow:0 0 0 7px transparent;} 100%{box-shadow:0 0 0 0 transparent;} }
+    .progress { height: 6px; border-radius: 20px; background: var(--surface-2); margin-top: 9px; overflow: hidden; }
+    .progress > span { display: block; height: 100%; background: var(--block-color); border-radius: 20px; transition: width .5s; }
+    .block-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+    .check {
+      display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600;
+      padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+      color: var(--ink-soft); transition: all .15s;
+    }
+    .check.on { background: var(--block-color); color: #fff; border-color: var(--block-color); }
+    .check .box { width: 15px; height: 15px; border-radius: 5px; border: 2px solid currentColor; display: grid; place-items: center; font-size: 10px; }
+    .mini-btn { font-size: 12px; color: var(--ink-soft); padding: 7px 8px; border-radius: 10px; }
+    .mini-btn:hover { background: var(--surface-2); color: var(--ink); }
+
+    /* ============ DIARIO ============ */
+    .prompt-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .prompt-card.morning { border-top: 4px solid var(--gold); }
+    .prompt-card.night { border-top: 4px solid var(--slate); }
+    .prompt-card.free { border-top: 4px solid var(--navy); }
+    .prompt-icon { font-size: 22px; }
+    .prompt-q { font-family: var(--font-serif); font-size: 19px; margin: 8px 0 4px; }
+    .prompt-hint { color: var(--ink-soft); font-size: 12.5px; margin-bottom: 12px; }
+    textarea.journal {
+      width: 100%; min-height: 92px; resize: vertical; border: 1px solid var(--line);
+      border-radius: 12px; padding: 12px 13px; background: var(--bg); line-height: 1.5;
+    }
+    textarea.journal:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .save-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .saved-note { font-size: 12px; color: var(--gold); opacity: 0; transition: opacity .3s; }
+    .saved-note.show { opacity: 1; }
+    .btn {
+      background: var(--primary); color: #fff; padding: 9px 16px; border-radius: 11px;
+      font-weight: 600; font-size: 13.5px; box-shadow: var(--shadow); transition: transform .1s, filter .15s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn.ghost { background: var(--surface-2); color: var(--ink); box-shadow: none; border: 1px solid var(--line); }
+    .btn.gold { background: var(--gold); }
+
+    /* compositor del diario */
+    .composer-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .tool-btn {
+      font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
+      padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+      transition: all .15s;
+    }
+    .tool-btn:active { transform: scale(.96); }
+    .tool-btn.active { background: #B33A3A; color: #fff; border-color: #B33A3A; }
+    #dictBtn.active { background: var(--gold); border-color: var(--gold); color:#fff; }
+    .composer-actions .count { font-size: 11.5px; color: var(--ink-soft); }
+    .rec-bar {
+      display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 10px 13px;
+      background: color-mix(in srgb, #B33A3A 12%, var(--surface)); border: 1px solid color-mix(in srgb,#B33A3A 30%, var(--line));
+      border-radius: 11px; font-size: 12.5px; color: var(--ink);
+    }
+    .rec-dot { width: 11px; height: 11px; border-radius: 50%; background: #B33A3A; animation: pulse2 1.1s infinite; }
+    @keyframes pulse2 { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+    #recTime { font-family: var(--font-serif); font-weight: 700; }
+    #recLabel { color: var(--ink-soft); }
+    .rec-stop { margin-left: auto; background: #B33A3A; color: #fff; padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; }
+    .audio-pending {
+      display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 8px 10px;
+      background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px;
+    }
+    .audio-pending .ap-ic { font-size: 17px; }
+    .audio-pending audio { flex: 1; height: 36px; max-width: 100%; }
+    .audio-pending .ap-del { color: var(--ink-soft); font-size: 15px; padding: 4px 8px; border-radius: 8px; }
+    .audio-pending .ap-del:active { background: var(--line); }
+
+    /* registro de entradas del día */
+    .log-day-title { font-family: var(--font-serif); font-size: 13px; color: var(--ink-soft); margin: 4px 0 10px; letter-spacing:.3px; }
+    .log-entry {
+      display: flex; gap: 11px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 12px; padding: 12px 13px; margin-bottom: 8px; box-shadow: var(--shadow);
+    }
+    .log-time {
+      font-family: var(--font-serif); font-weight: 700; color: var(--primary); font-size: 13px;
+      min-width: 44px; text-align: right; padding-top: 1px; flex: 0 0 auto;
+    }
+    .log-body { flex: 1; min-width: 0; }
+    .log-body p { margin: 0; font-size: 14px; white-space: pre-wrap; word-wrap: break-word; }
+    .log-body audio { width: 100%; height: 36px; margin-top: 8px; }
+    .log-badge { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--gold); font-weight:600; margin-top:6px; }
+    .log-tools { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; align-self: flex-start; }
+    .log-tool { color: var(--ink-soft); font-size: 14px; padding: 4px 7px; border-radius: 8px; line-height: 1; }
+    .log-tool:active { background: var(--surface-2); }
+    .log-tool[data-share] { color: var(--primary); }
+
+    .history-title { font-family: var(--font-serif); font-size: 15px; margin: 24px 0 10px; display: flex; align-items: center; gap: 8px; }
+    .entry {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 13px; padding: 13px 15px;
+      margin-bottom: 10px; box-shadow: var(--shadow);
+    }
+    .entry .date { font-size: 12px; font-weight: 700; color: var(--primary); letter-spacing: .3px; margin-bottom: 6px; text-transform: capitalize; }
+    .entry .qa { margin: 6px 0; }
+    .entry .qa .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+    .entry .qa.m .lbl { color: var(--gold); }
+    .entry .qa.n .lbl { color: var(--slate); }
+    .entry .qa.f .lbl { color: var(--primary); }
+    .entry .qa p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink); }
+    .empty { text-align: center; color: var(--ink-soft); font-size: 13px; padding: 30px 12px; font-style: italic; font-family: var(--font-serif); }
+
+    /* ============ VIRTUDES ============ */
+    .method-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      margin-bottom: 16px; box-shadow: var(--shadow); overflow: hidden;
+    }
+    .method-card summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; }
+    .method-card summary::-webkit-details-marker { display: none; }
+    .method-card .mc-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); color: var(--accent); display: grid; place-items: center; font-size: 14px; flex: 0 0 auto; }
+    .method-card .mc-t { font-family: var(--font-serif); font-size: 15px; flex: 1; }
+    .method-card .caret { color: var(--ink-soft); transition: transform .2s; }
+    .method-card[open] .caret { transform: rotate(90deg); }
+    .method-body { padding: 2px 18px 18px; }
+    .method-body p { font-size: 13.5px; color: var(--ink); margin: 0 0 11px; }
+    .method-body h4 { font-family: var(--font-serif); font-size: 15px; color: var(--primary); margin: 16px 0 7px; }
+    .method-body em { color: var(--gold); font-style: italic; }
+    .method-body .mc-quote {
+      font-family: var(--font-serif); font-style: italic; color: var(--ink-soft);
+      border-left: 3px solid var(--gold); padding: 4px 0 4px 14px; margin-top: 14px; font-size: 13.5px;
+    }
+
+    .focus-card {
+      background: linear-gradient(135deg, var(--primary), #16273f); color: #F4EFE6;
+      border-radius: var(--radius); padding: 18px; margin-bottom: 20px; box-shadow: var(--shadow-lg);
+      position: relative; overflow: hidden;
+    }
+    .focus-card::after { content: "✦"; position: absolute; right: -6px; top: -14px; font-size: 90px; opacity: .07; }
+    .focus-card .kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; opacity: .8; }
+    .focus-card h2 { font-size: 27px; margin: 6px 0 3px; color: #fff; }
+    .focus-card p { font-size: 13px; opacity: .9; margin: 4px 0 0; font-family: var(--font-serif); font-style: italic; }
+    .focus-card .streak-week { margin-top: 12px; display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .95; }
+    .dot7 { display: flex; gap: 4px; }
+    .dot7 i { width: 11px; height: 11px; border-radius: 50%; background: rgba(244,239,230,.25); display: inline-block; }
+    .dot7 i.clean { background: #7FCf9a; }
+    .dot7 i.fault { background: #E08a7a; }
+    .focus-nav { display: flex; gap: 8px; margin-top: 14px; }
+    .focus-nav button { font-size: 11.5px; padding: 6px 11px; border-radius: 9px; background: rgba(244,239,230,.15); color: #F4EFE6; border: 1px solid rgba(244,239,230,.2); }
+
+    .grid-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); margin-bottom: 8px; }
+    table.vgrid { border-collapse: collapse; width: 100%; min-width: 430px; }
+    table.vgrid th, table.vgrid td { text-align: center; padding: 0; }
+    table.vgrid thead th { font-size: 11px; color: var(--ink-soft); font-weight: 700; padding: 10px 0 8px; }
+    table.vgrid thead th.today { color: var(--accent); }
+    table.vgrid td.vname, table.vgrid th.vname {
+      text-align: left; padding: 0 8px 0 12px; font-size: 12.5px; width: 120px; min-width: 120px;
+      position: sticky; left: 0; background: var(--surface); z-index: 2;
+    }
+    table.vgrid tbody tr { border-top: 1px solid var(--line); }
+    table.vgrid tbody tr.focus td.vname, table.vgrid tbody tr.focus { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+    table.vgrid tbody tr.focus td.vname { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+    .vname-inner { display: flex; align-items: center; gap: 6px; padding: 9px 0; }
+    .vnum { font-family: var(--font-serif); font-weight: 700; color: var(--accent); font-size: 12px; min-width: 15px; }
+    .vlabel { line-height: 1.15; }
+    .cell {
+      width: 100%; height: 40px; display: grid; place-items: center; cursor: pointer;
+      font-family: var(--font-serif); color: var(--ink); font-size: 15px; position: relative;
+    }
+    .cell.today-col { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    .cell .mark { font-weight: 700; }
+    .cell .mark.f2 { font-size: 13px; }
+    .cell:active { background: var(--surface-2); }
+    .grid-hint { font-size: 11.5px; color: var(--ink-soft); text-align: center; margin: 6px 0 18px; }
+
+    .vlist { display: grid; gap: 8px; }
+    .vrow {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
+    }
+    .vrow summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .vrow summary::-webkit-details-marker { display: none; }
+    .vrow .chip { width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); color: var(--accent); display: grid; place-items: center; font-family: var(--font-serif); font-weight: 700; font-size: 13px; }
+    .vrow .vt { font-family: var(--font-serif); font-size: 15px; flex: 1; }
+    .vrow.focus-row .chip { background: var(--accent); color: #fff; }
+    .vrow .caret { color: var(--ink-soft); transition: transform .2s; }
+    .vrow[open] .caret { transform: rotate(90deg); }
+    .vrow .vdesc { color: var(--ink-soft); font-size: 13px; margin: 10px 0 2px; padding-left: 36px; }
+
+    /* ============ ESTADÍSTICAS ============ */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 15px 16px; box-shadow: var(--shadow);
+      position: relative; overflow: hidden;
+    }
+    .stat .big { font-family: var(--font-serif); font-size: 30px; font-weight: 700; color: var(--primary); line-height: 1; }
+    .stat .lbl { color: var(--ink-soft); font-size: 12px; margin-top: 6px; }
+    .stat .ico { position: absolute; right: 12px; top: 12px; font-size: 18px; opacity: .5; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); margin: 16px 0;
+    }
+    .card h3 { font-size: 15px; margin-bottom: 3px; }
+    .card .csub { color: var(--ink-soft); font-size: 12px; margin-bottom: 14px; }
+    .bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; }
+    .bars .bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; justify-content: flex-end; height: 100%; }
+    .bars .bar .fill { width: 100%; max-width: 34px; background: linear-gradient(var(--primary), color-mix(in srgb,var(--primary) 60%, transparent)); border-radius: 6px 6px 0 0; transition: height .5s; min-height: 3px; }
+    .bars .bar.gold .fill { background: linear-gradient(var(--gold), color-mix(in srgb,var(--gold) 55%, transparent)); }
+    .bars .bar .blab { font-size: 10.5px; color: var(--ink-soft); }
+    .bars .bar .bval { font-size: 11px; font-weight: 700; color: var(--ink); }
+
+    .export-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+    .export-row .btn { flex: 1; min-width: 130px; text-align: center; }
+
+    /* ============ RESPIRACIÓN ============ */
+    .warn-card {
+      background: color-mix(in srgb, var(--ocre) 12%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--ocre) 35%, var(--line));
+      border-radius: 13px; padding: 12px 14px; font-size: 12.5px; color: var(--ink); margin-bottom: 16px; line-height: 1.45;
+    }
+    .cfg-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .cfg-row:first-child { padding-top: 2px; }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper button {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+      font-size: 20px; color: var(--primary); display: grid; place-items: center; line-height: 1;
+    }
+    .stepper button:active { background: var(--line); }
+    .stepper b { font-family: var(--font-serif); font-size: 18px; min-width: 34px; text-align: center; }
+    .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .seg button { font-size: 12.5px; padding: 7px 11px; color: var(--ink-soft); }
+    .seg button.sel { background: var(--primary); color: #fff; font-weight: 600; }
+    .big-btn { display: block; width: 100%; text-align: center; padding: 15px; font-size: 16px; margin-top: 18px; }
+    .breath-last { text-align: center; color: var(--ink-soft); font-size: 12.5px; margin-top: 14px; font-family: var(--font-serif); }
+
+    .breath-topbar { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 10px; }
+    #breathRoundLbl { font-family: var(--font-serif); font-size: 15px; color: var(--primary); font-weight: 600; }
+    .breath-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 64vh; gap: 26px; }
+    .breath-circle {
+      width: 230px; height: 230px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--primary) 78%, #0d1929), var(--primary));
+      display: grid; place-items: center; text-align: center; color: #F4EFE6;
+      box-shadow: 0 14px 50px rgba(31,58,95,.45), inset 0 0 46px rgba(255,255,255,.07);
+      transition: transform 1.7s ease-in-out, background .6s;
+      will-change: transform;
+    }
+    .breath-circle.small { transform: scale(.58); }
+    .breath-circle.big { transform: scale(1.08); }
+    .breath-circle.hold-empty { background: radial-gradient(circle at 50% 38%, #4a5560, var(--dark)); }
+    .breath-circle.hold-full { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--gold) 70%, #5a3f12), var(--gold)); }
+    .breath-phase { font-family: var(--font-serif); font-size: 18px; opacity: .92; }
+    .breath-big { font-family: var(--font-serif); font-size: 54px; font-weight: 700; line-height: 1.1; margin: 2px 0; }
+    .breath-hint2 { font-size: 12.5px; opacity: .8; }
+    .breath-action { padding: 13px 30px; font-size: 16px; }
+
+    .bsum-round { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; margin-bottom: 9px; box-shadow: var(--shadow); }
+    .bsum-round .bn { width: 30px; height: 30px; border-radius: 50%; background: var(--surface-2); color: var(--primary); display: grid; place-items: center; font-family: var(--font-serif); font-weight: 700; flex: 0 0 auto; }
+    .bsum-round .bt { flex: 1; }
+    .bsum-round .bt .rt { font-family: var(--font-serif); font-size: 20px; font-weight: 700; color: var(--ink); }
+    .bsum-round .bt small { color: var(--ink-soft); font-size: 11.5px; }
+
+    /* ============ TABBAR ============ */
+    nav.tabbar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      max-width: 640px; margin: 0 auto;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(5,1fr);
+      padding: 8px 4px calc(8px + var(--safe-bottom));
+    }
+    nav.tabbar button {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      color: var(--ink-soft); font-size: 9.5px; padding: 4px 1px; border-radius: 12px; transition: color .15s;
+      white-space: nowrap;
+    }
+    nav.tabbar button .ti { font-size: 20px; line-height: 1; }
+    nav.tabbar button.active { color: var(--primary); }
+    nav.tabbar button.active .ti { transform: translateY(-1px); }
+
+    /* ============ MODAL ============ */
+    .modal-back {
+      position: fixed; inset: 0; z-index: 100; background: rgba(20,24,30,.55);
+      display: none; align-items: flex-end; justify-content: center; padding: 0;
+      backdrop-filter: blur(2px);
+    }
+    .modal-back.open { display: flex; animation: fade .2s; }
+    .modal {
+      background: var(--bg); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+      border-radius: 22px 22px 0 0; padding: 8px 18px calc(26px + var(--safe-bottom));
+      box-shadow: 0 -10px 40px rgba(0,0,0,.3); animation: slideup .28s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes slideup { from { transform: translateY(100%);} to { transform: none;} }
+    .modal .grip { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 8px auto 14px; }
+    .modal h2 { font-size: 20px; margin-bottom: 4px; }
+    .modal .msub { color: var(--ink-soft); font-size: 13px; margin-bottom: 18px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+    .field input, .field textarea, .field select {
+      width: 100%; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; background: var(--surface);
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 16%, transparent); }
+    .field-row { display: flex; gap: 12px; }
+    .field-row .field { flex: 1; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-actions .btn { flex: 1; text-align: center; }
+    .color-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+    .swatch { width: 34px; height: 34px; border-radius: 9px; border: 2px solid transparent; cursor: pointer; }
+    .swatch.sel { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg) inset; }
+
+    .settings-list { display: grid; gap: 10px; }
+    .set-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px;
+    }
+    .set-item .st { font-size: 14px; font-weight: 600; }
+    .set-item .ss { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+    .switch { position: relative; width: 46px; height: 27px; flex: 0 0 auto; }
+    .switch input { display: none; }
+    .switch .track { position: absolute; inset: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 20px; transition: background .2s; }
+    .switch .thumb { position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+    .switch input:checked + .track { background: var(--primary); border-color: var(--primary); }
+    .switch input:checked + .track + .thumb { transform: translateX(19px); }
+
+    .toast {
+      position: fixed; bottom: calc(90px + var(--safe-bottom)); left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--dark); color: #F4EFE6; padding: 11px 18px; border-radius: 12px; font-size: 13px; z-index: 200;
+      opacity: 0; pointer-events: none; transition: all .3s; box-shadow: var(--shadow-lg); max-width: 90%; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .drag-block { border-top: 1px dashed var(--line); padding-top: 14px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="seal">F</div>
+        <div>
+          <h1 id="topTitle">Mi Día</h1>
+          <small id="topDate">—</small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeBtn" title="Modo claro/oscuro" aria-label="Tema">◐</button>
+        <button class="icon-btn" id="settingsBtn" title="Configuración" aria-label="Ajustes">⚙︎</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ===== MI DÍA ===== -->
+      <section class="view active" id="view-dia">
+        <div class="day-summary">
+          <div class="ring" id="dayRing">
+            <svg width="76" height="76" viewBox="0 0 76 76">
+              <circle cx="38" cy="38" r="32" fill="none" stroke="var(--surface-2)" stroke-width="7"/>
+              <circle id="ringArc" cx="38" cy="38" r="32" fill="none" stroke="var(--primary)" stroke-width="7"
+                stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/>
+            </svg>
+            <div class="val" id="ringVal">0%</div>
+          </div>
+          <div class="meta">
+            <h3 id="summaryTitle">Tu jornada</h3>
+            <p id="summaryText">0 de 6 bloques cumplidos</p>
+            <div class="day-quote">“Bien hecho es mejor que bien dicho.”</div>
+          </div>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </section>
+
+      <!-- ===== DIARIO ===== -->
+      <section class="view" id="view-diario">
+        <h2 class="section-title">Preguntas diarias</h2>
+        <p class="section-sub" id="diarioDateLabel">—</p>
+
+        <div class="prompt-card morning">
+          <div class="prompt-icon">☀️</div>
+          <div class="prompt-q">¿Qué bien haré este día?</div>
+          <div class="prompt-hint">Tu intención de la mañana. Define el bien que te propones hacer hoy.</div>
+          <textarea class="journal" id="jMorning" placeholder="Hoy me propongo…"></textarea>
+          <div class="save-row">
+            <span class="saved-note" id="mSaved">✓ Guardado</span>
+            <button class="btn gold" id="saveMorning">Guardar intención</button>
+          </div>
+        </div>
+
+        <div class="prompt-card night">
+          <div class="prompt-icon">🌙</div>
+          <div class="prompt-q">¿Qué bien he hecho hoy?</div>
+          <div class="prompt-hint">La auditoría de la noche. Examina tu jornada con sinceridad.</div>
+          <textarea class="journal" id="jNight" placeholder="Hoy he logrado…"></textarea>
+          <div class="save-row">
+            <span class="saved-note" id="nSaved">✓ Guardado</span>
+            <button class="btn" id="saveNight" style="background:var(--slate)">Guardar auditoría</button>
+          </div>
+        </div>
+
+        <div class="prompt-card free">
+          <div class="prompt-icon">📓</div>
+          <div class="prompt-q">Mi diario</div>
+          <div class="prompt-hint">Tu registro del día a día. Añade tantas entradas como quieras —cada una guarda su hora—. Escribe, dicta por voz, graba o adjunta un audio.</div>
+          <textarea class="journal" id="jFree" placeholder="¿Qué está pasando ahora?"></textarea>
+
+          <div class="rec-bar" id="recBar" hidden>
+            <span class="rec-dot"></span>
+            <span id="recTime">0:00</span>
+            <span id="recLabel">Grabando… (también se transcribe)</span>
+            <button class="rec-stop" id="recStop">Detener</button>
+          </div>
+
+          <div class="audio-pending" id="audioPending" hidden>
+            <span class="ap-ic">🎧</span>
+            <audio id="apPlayer" controls preload="metadata"></audio>
+            <button class="ap-del" id="apDel" title="Quitar audio">✕</button>
+          </div>
+
+          <div class="composer-actions">
+            <button class="tool-btn" id="dictBtn" title="Dictar por voz">🎙️ Dictar</button>
+            <button class="tool-btn" id="recBtn" title="Grabar audio con transcripción">⏺ Grabar</button>
+            <button class="tool-btn" id="uploadBtn" title="Adjuntar un audio">📎 Audio</button>
+            <span id="freeCount" class="count"></span>
+            <button class="btn" id="saveFree" style="background:var(--gold);margin-left:auto">Añadir</button>
+          </div>
+          <input type="file" id="audioFile" accept="audio/*" hidden />
+          <div class="saved-note" id="fSaved" style="text-align:right;margin-top:8px">✓ Entrada añadida</div>
+        </div>
+
+        <div id="todayLog"></div>
+
+        <div class="history-title">📖 Historial</div>
+        <div id="journalHistory"></div>
+      </section>
+
+      <!-- ===== VIRTUDES ===== -->
+      <section class="view" id="view-virtudes">
+        <h2 class="section-title">Las 13 virtudes</h2>
+        <p class="section-sub">El librito de Franklin. Marca un punto por cada falta cometida.</p>
+
+        <details class="method-card" id="methodCard">
+          <summary>
+            <span class="mc-ic">✦</span>
+            <span class="mc-t">Sobre el método de Franklin</span>
+            <span class="caret">›</span>
+          </summary>
+          <div class="method-body">
+            <p>Franklin diseñó estas trece virtudes como un plan estructurado para guiar su conducta diaria y encaminarse hacia lo que llamaba la <em>«perfección moral»</em>. No las concebía como mandamientos abstractos, sino como hábitos concretos que podían practicarse, medirse y perfeccionarse.</p>
+            <h4>Una virtud a la vez</h4>
+            <p>Lo notable no es la lista, sino cómo la trabajaba. En lugar de dominarlas todas de golpe, se concentraba en <strong>una sola virtud a la vez</strong>. Llevaba un pequeño librito con una página por virtud y, cada noche, colocaba una marca por cada falta cometida ese día.</p>
+            <p>Su meta era pasar <strong>una semana entera sin faltas</strong> en la virtud elegida antes de avanzar a la siguiente, construyendo su carácter de forma progresiva. Confesó que a veces le costaba cumplirlo a la perfección; pero descubrió que el simple hecho de planificar con propósito y auditarse con honestidad ya lo hacía mejor de lo que habría sido sin el intento.</p>
+            <p class="mc-quote">«Concluí que sería bueno adquirir el hábito de todas estas virtudes; y, para no distraerme intentándolo todo a la vez, fijar mi atención en una sola durante un tiempo.»</p>
+          </div>
+        </details>
+
+        <div class="focus-card" id="focusCard">
+          <div class="kicker">Virtud de la semana</div>
+          <h2 id="focusName">—</h2>
+          <p id="focusPrecept">—</p>
+          <div class="streak-week">
+            <span>Esta semana:</span>
+            <div class="dot7" id="focusDots"></div>
+          </div>
+          <div class="focus-nav">
+            <button id="focusPrev">‹ Anterior</button>
+            <button id="focusNext">Siguiente ›</button>
+            <button id="focusAuto" style="margin-left:auto">↻ Rotación auto</button>
+          </div>
+        </div>
+
+        <div class="grid-wrap">
+          <table class="vgrid" id="vgrid"></table>
+        </div>
+        <div class="grid-hint">Toca una casilla para sumar una falta · vuelve a tocar para reducir</div>
+
+        <div class="history-title">Precepto de cada virtud</div>
+        <div class="vlist" id="vlist"></div>
+      </section>
+
+      <!-- ===== ESTADÍSTICAS ===== -->
+      <section class="view" id="view-stats">
+        <h2 class="section-title">Estadísticas</h2>
+        <p class="section-sub">Tu constancia, medida como lo haría Franklin.</p>
+
+        <div class="stat-grid">
+          <div class="stat"><div class="ico">🔥</div><div class="big" id="stStreak">0</div><div class="lbl">Racha de días cumpliendo el horario</div></div>
+          <div class="stat"><div class="ico">⏱️</div><div class="big" id="stDeep">0h</div><div class="lbl">Trabajo profundo esta semana</div></div>
+          <div class="stat"><div class="ico">✦</div><div class="big" id="stCycles">0</div><div class="lbl">Ciclos de virtudes completados</div></div>
+          <div class="stat"><div class="ico">✓</div><div class="big" id="stClean">0</div><div class="lbl">Días perfectos (100% del horario)</div></div>
+        </div>
+
+        <div class="card">
+          <h3>Trabajo profundo por semana</h3>
+          <div class="csub">Horas acumuladas en bloques de enfoque</div>
+          <div class="bars" id="deepBars"></div>
+        </div>
+
+        <div class="card">
+          <h3>Faltas por semana</h3>
+          <div class="csub">Tendencia total de faltas registradas (menos es mejor)</div>
+          <div class="bars" id="faultBars"></div>
+        </div>
+
+        <div class="card">
+          <h3>Respaldo de datos</h3>
+          <div class="csub">Todo se guarda en este dispositivo. El <strong>respaldo completo (.zip)</strong> incluye tus datos y todos los audios, y al importarlo se restaura todo. «Solo datos» exporta un JSON ligero sin audios. Importar acepta ambos formatos.</div>
+          <div class="export-row">
+            <button class="btn" id="exportFullBtn">⬇ Respaldo completo (con audios)</button>
+          </div>
+          <div class="export-row" style="margin-top:10px">
+            <button class="btn ghost" id="exportBtn">Solo datos (JSON)</button>
+            <button class="btn ghost" id="importBtn">⬆ Importar respaldo</button>
+          </div>
+          <input type="file" id="importFile" accept=".json,.zip,application/json,application/zip" style="display:none" />
+        </div>
+      </section>
+
+      <!-- ===== RESPIRACIÓN (Wim Hof) ===== -->
+      <section class="view" id="view-respirar">
+        <!-- Configuración / inicio -->
+        <div id="breathSetup">
+          <h2 class="section-title">Respiración</h2>
+          <p class="section-sub">Inspirada en el método Wim Hof: rondas de respiración profunda, retención con los pulmones vacíos y una respiración de recuperación.</p>
+
+          <div class="warn-card">⚠️ Practica sentado o tumbado. <strong>Nunca en el agua, conduciendo o de pie.</strong> Si te mareas, vuelve a respirar con normalidad. Consulta a un médico si estás embarazada o tienes problemas cardiacos o respiratorios.</div>
+
+          <div class="card">
+            <div class="cfg-row"><span>Rondas</span>
+              <div class="stepper"><button data-step="rounds-1">−</button><b id="cfgRounds">3</b><button data-step="rounds+1">+</button></div></div>
+            <div class="cfg-row"><span>Respiraciones por ronda</span>
+              <div class="stepper"><button data-step="breaths-5">−</button><b id="cfgBreaths">30</b><button data-step="breaths+5">+</button></div></div>
+            <div class="cfg-row"><span>Ritmo</span>
+              <div class="seg" id="cfgPace">
+                <button data-pace="relajado">Relajado</button>
+                <button data-pace="normal">Normal</button>
+                <button data-pace="rapido">Rápido</button>
+              </div></div>
+            <div class="cfg-row"><span>Sonido</span>
+              <label class="switch"><input type="checkbox" id="cfgSound"/><span class="track"></span><span class="thumb"></span></label></div>
+            <div class="cfg-row" style="border:none"><span>Vibración</span>
+              <label class="switch"><input type="checkbox" id="cfgVibrate"/><span class="track"></span><span class="thumb"></span></label></div>
+          </div>
+
+          <div class="breath-last" id="breathLast"></div>
+          <button class="btn big-btn" id="breathStart">Comenzar sesión</button>
+        </div>
+
+        <!-- Sesión activa -->
+        <div id="breathActive" hidden>
+          <div class="breath-topbar">
+            <span id="breathRoundLbl">Ronda 1 / 3</span>
+            <button id="breathStop" class="mini-btn">✕ Terminar</button>
+          </div>
+          <div class="breath-stage">
+            <div class="breath-circle small" id="breathCircle">
+              <div>
+                <div class="breath-phase" id="breathPhase">Prepárate</div>
+                <div class="breath-big" id="breathBig">·</div>
+                <div class="breath-hint2" id="breathHint">Ponte cómodo</div>
+              </div>
+            </div>
+            <button class="btn breath-action" id="breathAction" hidden>Inhalar ›</button>
+          </div>
+        </div>
+
+        <!-- Resumen -->
+        <div id="breathDone" hidden>
+          <h2 class="section-title">Sesión completada ✦</h2>
+          <p class="section-sub">Buen trabajo. Estos son tus tiempos de retención por ronda.</p>
+          <div id="breathSummary"></div>
+          <div class="export-row" style="margin-top:16px">
+            <button class="btn" id="breathAgain">Repetir</button>
+            <button class="btn ghost" id="breathFinish">Terminar</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button data-tab="dia" class="active"><span class="ti">🗓️</span>Mi Día</button>
+      <button data-tab="diario"><span class="ti">✍️</span>Diario</button>
+      <button data-tab="virtudes"><span class="ti">✦</span>Virtudes</button>
+      <button data-tab="respirar"><span class="ti">🫁</span>Respira</button>
+      <button data-tab="stats"><span class="ti">📊</span>Estadísticas</button>
+    </nav>
+  </div>
+
+  <!-- MODAL: edición de bloque / ajustes -->
+  <div class="modal-back" id="modalBack">
+    <div class="modal" id="modal"><div class="grip"></div><div id="modalBody"></div></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
