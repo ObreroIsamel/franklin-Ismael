@@ -18,19 +18,21 @@ const BLOCK_COLORS = {
 };
 
 const DEFAULT_BLOCKS = [
-  { id:'b1', title:'Rutina matutina', tag:'Inicio',  start:'04:00', end:'08:00', color:'#9C6B1E', deep:false,
+  { id:'b1', title:'Rutina matutina', tag:'Inicio',  start:'04:00', end:'08:00', color:'#9C6B1E', deep:false, group:'morning',
     desc:'Meditación, planificación, aprendizaje, ejercicio y desayuno.' },
-  { id:'b2', title:'Trabajo profundo I', tag:'Enfoque', start:'08:00', end:'12:00', color:'#1F3A5F', deep:true,
+  { id:'b2', title:'Trabajo profundo I', tag:'Enfoque', start:'08:00', end:'12:00', color:'#1F3A5F', deep:true, group:'deep',
     desc:'Concentración total en la tarea más importante del día.' },
-  { id:'b3', title:'Almuerzo y trabajo superficial', tag:'Ligero', start:'12:00', end:'14:00', color:'#7D6A3F', deep:false,
+  { id:'b3', title:'Almuerzo y trabajo superficial', tag:'Ligero', start:'12:00', end:'14:00', color:'#7D6A3F', deep:false, group:'light',
     desc:'Correo, banca, mensajes y descanso para comer.' },
-  { id:'b4', title:'Trabajo profundo II', tag:'Enfoque', start:'14:00', end:'18:00', color:'#1F3A5F', deep:true,
+  { id:'b4', title:'Trabajo profundo II', tag:'Enfoque', start:'14:00', end:'18:00', color:'#1F3A5F', deep:true, group:'deep',
     desc:'Segundo bloque de enfoque. Termina ordenando el espacio de trabajo.' },
-  { id:'b5', title:'Rutina nocturna', tag:'Cierre', start:'18:00', end:'22:00', color:'#5B6B7D', deep:false,
+  { id:'b5', title:'Rutina nocturna', tag:'Cierre', start:'18:00', end:'22:00', color:'#5B6B7D', deep:false, group:'night',
     desc:'Cena, lectura, conversación. Sin pantallas.' },
-  { id:'b6', title:'Descanso', tag:'Sueño', start:'22:00', end:'04:00', color:'#3A3F4A', deep:false,
+  { id:'b6', title:'Descanso', tag:'Sueño', start:'22:00', end:'04:00', color:'#3A3F4A', deep:false, group:'sleep',
     desc:'Seis horas de sueño reparador.' },
 ];
+// para migrar bloques ya guardados sin "group"
+const GROUP_BY_ID = { b1:'morning', b2:'deep', b3:'light', b4:'deep', b5:'night', b6:'sleep' };
 
 const VIRTUES = [
   ['Templanza',    'No comer hasta la saciedad ni beber hasta embriagarse.'],
@@ -114,6 +116,16 @@ function defaultState(){
       rounds: 3, breaths: 30, pace: 'normal', sound: true, vibrate: true,
       sessions: [],    // [ {ts, rounds:[{retention, recovery}]} ]
     },
+    tasks: {           // tareas / recordatorios estilo Reminders
+      lists: [ { id:'l-inbox', name:'Recordatorios', color:'#1F3A5F' } ],
+      items: [],       // [ {id,listId,title,notes,due,flagged,done,doneAt,repeat,createdAt,notified} ]
+      filter: 'hoy',   // 'hoy'|'prog'|'todas'|'flag'|listId
+      showDone: false,
+    },
+    blockTasks: {      // tareas dentro de cada bloque de Mi Día
+      items: [],       // + campos de tiempo: duration(min objetivo), spent(seg acumulados)
+    },
+    blockTimer: null,  // { taskId, startedAt } del cronómetro en marcha
   };
 }
 function load(){
@@ -125,8 +137,14 @@ function load(){
     const merged = Object.assign(d, s, {
       virtues: Object.assign(d.virtues, s.virtues||{}),
       breath: Object.assign(d.breath, s.breath||{}),
+      tasks: Object.assign(d.tasks, s.tasks||{}),
     });
     if(!merged.log) merged.log = {};
+    if(!merged.tasks.lists || !merged.tasks.lists.length) merged.tasks.lists = [{ id:'l-inbox', name:'Recordatorios', color:'#1F3A5F' }];
+    if(!Array.isArray(merged.tasks.items)) merged.tasks.items = [];
+    if(!merged.blockTasks || !Array.isArray(merged.blockTasks.items)) merged.blockTasks = { items: [] };
+    // asigna grupo a bloques guardados sin él
+    (merged.blocks||[]).forEach(b=>{ if(!b.group) b.group = GROUP_BY_ID[b.id] || b.id; });
     // migración: convierte el antiguo campo único "free" en una entrada del registro
     if(merged.journal){
       for(const k of Object.keys(merged.journal)){
@@ -183,6 +201,8 @@ function renderDia(){
     const done = !!doneMap(tk)[b.id];
     const isNow = active && active.id===b.id;
     const dur = blockDuration(b);
+    const bts = blockTaskStats(b);
+    const timing = !!(state.blockTimer && (()=>{ const it=state.blockTasks.items.find(x=>x.id===state.blockTimer.taskId); return it && it.group===blockGroup(b); })());
 
     const row = document.createElement('div');
     row.className = 'block';
@@ -206,6 +226,7 @@ function renderDia(){
           <button class="check ${done?'on':''}" data-check="${b.id}">
             <span class="box">${done?'✓':''}</span>${done?'Cumplido':'Marcar cumplido'}
           </button>
+          <button class="mini-btn tasks-btn ${bts.total&&bts.done>=bts.total?'complete':''} ${timing?'timing':''}" data-tasks="${b.id}">${timing?'⏱ ':'📋 '}${bts.total ? bts.done+'/'+bts.total+' tareas' : 'Tareas'}</button>
           <button class="mini-btn" data-edit="${b.id}">✎ Editar</button>
         </div>
       </div>`;
@@ -238,6 +259,11 @@ function renderDia(){
   tl.querySelectorAll('[data-edit]').forEach(el=>{
     el.onclick = ()=> openBlockEditor(el.getAttribute('data-edit'));
   });
+  tl.querySelectorAll('[data-tasks]').forEach(el=>{
+    el.onclick = ()=> openBlockTasks(el.getAttribute('data-tasks'));
+  });
+
+  renderBreathToday();
 }
 
 /* ============================================================
@@ -682,6 +708,21 @@ function renderStats(){
       <div class="fill" style="height:${pct}%"></div>
       <div class="blab">${w.getDate()}/${w.getMonth()+1}</div></div>`;
   }).join('');
+
+  // respiración
+  const bt = breathTotals();
+  document.getElementById('brRounds').textContent = bt.rounds;
+  document.getElementById('brHold').textContent = fmtHold(bt.hold);
+  document.getElementById('brBest').textContent = fmtClock(bt.best);
+  document.getElementById('brSessions').textContent = bt.sessions;
+  const bdays = [];
+  for(let i=6;i>=0;i--) bdays.push(addDays(new Date(), -i));
+  const bdata = bdays.map(d=> breathHoldByDay(isoDate(d)));
+  const maxB = Math.max(1, ...bdata);
+  document.getElementById('brBars').innerHTML = bdays.map((d,i)=>{
+    const v = bdata[i], pct = v/maxB*100;
+    return `<div class="bar gold"><div class="bval">${v?fmtClock(v):''}</div><div class="fill" style="height:${pct}%"></div><div class="blab">${DAYS[dowMon(d)]}</div></div>`;
+  }).join('');
 }
 
 /* ============================================================
@@ -690,7 +731,7 @@ function renderStats(){
 const modalBack = document.getElementById('modalBack');
 const modalBody = document.getElementById('modalBody');
 function openModal(){ modalBack.classList.add('open'); }
-function closeModal(){ modalBack.classList.remove('open'); }
+function closeModal(){ modalBack.classList.remove('open'); if(btTick){ clearInterval(btTick); btTick=null; } refreshDiaCards(); }
 modalBack.addEventListener('click', e=>{ if(e.target===modalBack) closeModal(); });
 
 const PALETTE = [
@@ -744,6 +785,156 @@ function openBlockEditor(id){
   };
   openModal();
 }
+
+/* ---- Tareas por bloque (Mi Día) ---- */
+function blockGroup(block){ return block.group || GROUP_BY_ID[block.id] || block.id; }
+function blockItems(group){ return state.blockTasks.items.filter(i=>i.group===group); }
+function blockTaskStats(block){
+  const tk = todayKey(), items = blockItems(blockGroup(block));
+  let total=0, done=0;
+  items.forEach(i=>{
+    if(i.kind==='routine'){ total++; if(i.doneDays && i.doneDays[tk]) done++; }
+    else {
+      const doneToday = i.done && i.doneAt && isoDate(new Date(i.doneAt))===tk;
+      if(!i.done || doneToday){ total++; if(i.done) done++; }
+    }
+  });
+  return { total, done };
+}
+function addBlockTask(group, title, kind, duration){
+  const item = { id:'bt'+Date.now()+Math.random().toString(36).slice(2,5), group, kind, title, createdAt: Date.now(), spent:0 };
+  if(duration>0) item.duration = duration;
+  if(kind==='routine') item.doneDays = {}; else { item.done=false; item.doneAt=null; }
+  state.blockTasks.items.push(item); save();
+}
+function toggleBlockTask(id){
+  const i = state.blockTasks.items.find(x=>x.id===id); if(!i) return;
+  const tk = todayKey();
+  if(i.kind==='routine'){ i.doneDays = i.doneDays||{}; if(i.doneDays[tk]) delete i.doneDays[tk]; else i.doneDays[tk]=true; }
+  else { i.done = !i.done; i.doneAt = i.done ? Date.now() : null; }
+  const nowChecked = i.kind==='routine' ? !!(i.doneDays && i.doneDays[tk]) : i.done;
+  if(nowChecked && state.blockTimer && state.blockTimer.taskId===id) stopTaskTimer();
+  save();
+}
+
+/* --- Cronómetro por tarea --- */
+function taskElapsed(item){
+  let s = item.spent || 0;
+  if(state.blockTimer && state.blockTimer.taskId===item.id) s += Math.floor((Date.now()-state.blockTimer.startedAt)/1000);
+  return s;
+}
+function startTaskTimer(id){
+  if(state.blockTimer){ if(state.blockTimer.taskId===id) return; stopTaskTimer(); }
+  state.blockTimer = { taskId:id, startedAt: Date.now() }; save();
+}
+function stopTaskTimer(){
+  if(!state.blockTimer) return;
+  const it = state.blockTasks.items.find(x=>x.id===state.blockTimer.taskId);
+  if(it) it.spent = (it.spent||0) + Math.floor((Date.now()-state.blockTimer.startedAt)/1000);
+  state.blockTimer = null; save();
+}
+function toggleTaskTimer(id){
+  if(state.blockTimer && state.blockTimer.taskId===id) stopTaskTimer();
+  else startTaskTimer(id);
+}
+function deleteBlockTask(id){ state.blockTasks.items = state.blockTasks.items.filter(x=>x.id!==id); save(); }
+function blockTasksListHtml(group){
+  const tk = todayKey(), items = blockItems(group);
+  const routines = items.filter(i=>i.kind==='routine');
+  const pend = items.filter(i=>i.kind==='todo' && !i.done);
+  const doneToday = items.filter(i=>i.kind==='todo' && i.done && i.doneAt && isoDate(new Date(i.doneAt))===tk);
+  const row = i=>{
+    const checked = i.kind==='routine' ? !!(i.doneDays && i.doneDays[tk]) : i.done;
+    const carried = i.kind==='todo' && !i.done && isoDate(new Date(i.createdAt)) < tk;
+    const tag = i.kind==='routine' ? '<span class="bt-tag rut">rutina</span>'
+              : (carried ? '<span class="bt-tag carry">↪ de días previos</span>' : '');
+    const running = state.blockTimer && state.blockTimer.taskId===i.id;
+    const el = taskElapsed(i);
+    const target = i.duration ? i.duration*60 : 0;
+    const pct = target ? Math.min(100, el/target*100) : 0;
+    const timeStr = fmtClock(el) + (i.duration ? ` / ${i.duration} min` : '');
+    return `<div class="bt-item ${checked?'done':''} ${running?'running':''}">
+      <button class="bt-check ${checked?'done':''}" data-bt="${i.id}">${checked?'✓':''}</button>
+      <div class="bt-body">
+        <div class="bt-title">${escapeHtml(i.title)}${tag}</div>
+        <div class="bt-timer">
+          <button class="bt-play" data-play="${i.id}">${running?'⏸':'▶'}</button>
+          <span class="bt-time" data-time="${i.id}">${timeStr}</span>
+          <button class="bt-goal" data-goal="${i.id}" title="Fijar minutos objetivo">🎯</button>
+          ${target?`<div class="bt-bar" data-bar="${i.id}"><span style="width:${pct}%"></span></div>`:''}
+        </div>
+      </div>
+      <button class="bt-del" data-btdel="${i.id}" title="Eliminar">🗑</button>
+    </div>`;
+  };
+  let html = '';
+  if(routines.length) html += `<div class="bt-sec">Rutina diaria</div>` + routines.map(row).join('');
+  html += `<div class="bt-sec">Pendientes</div>`;
+  html += pend.length ? pend.map(row).join('') : `<div class="bt-empty">Sin pendientes por ahora.</div>`;
+  if(doneToday.length) html += `<div class="bt-sec">Completadas hoy</div>` + doneToday.map(row).join('');
+  return html;
+}
+function openBlockTasks(blockId){
+  const block = state.blocks.find(b=>b.id===blockId); if(!block) return;
+  const group = blockGroup(block);
+  const deep = group==='deep';
+  modalBody.innerHTML = `
+    <h2>${escapeHtml(block.title)}</h2>
+    <div class="msub">${block.start}–${block.end}${deep?' · las tareas se comparten entre Trabajo profundo I y II':''}</div>
+    <div id="btList"></div>
+    <div class="bt-add">
+      <input id="btInput" placeholder="Añadir tarea a este bloque…" />
+      <div class="bt-add-row">
+        <div class="seg" id="btKind">
+          <button data-kind="todo" class="sel">Pendiente</button>
+          <button data-kind="routine">Rutina diaria</button>
+        </div>
+        <input id="btMin" type="number" min="0" inputmode="numeric" placeholder="min" class="bt-min" />
+      </div>
+      <button class="btn" id="btAddBtn">Añadir tarea</button>
+    </div>
+    <div class="modal-actions"><button class="btn ghost" id="btClose">Listo</button></div>`;
+  const draw = ()=>{
+    const list = bEl('btList');
+    list.innerHTML = blockTasksListHtml(group);
+    list.querySelectorAll('[data-bt]').forEach(b=> b.onclick=()=>{ toggleBlockTask(b.getAttribute('data-bt')); draw(); refreshDiaCards(); });
+    list.querySelectorAll('[data-btdel]').forEach(b=> b.onclick=()=>{ if(confirm('¿Eliminar esta tarea del bloque?')){ deleteBlockTask(b.getAttribute('data-btdel')); draw(); refreshDiaCards(); } });
+    list.querySelectorAll('[data-play]').forEach(b=> b.onclick=()=>{ toggleTaskTimer(b.getAttribute('data-play')); draw(); refreshDiaCards(); });
+    list.querySelectorAll('[data-goal]').forEach(b=> b.onclick=()=>{
+      const id=b.getAttribute('data-goal'), it=state.blockTasks.items.find(x=>x.id===id); if(!it) return;
+      const m=prompt('Minutos objetivo para esta tarea (vacío = ninguno):', it.duration||'');
+      if(m===null) return;
+      const n=parseInt(m,10);
+      if(m.trim()==='' || isNaN(n) || n<=0) delete it.duration; else it.duration=n;
+      save(); draw();
+    });
+  };
+  let kind = 'todo';
+  bEl('btKind').querySelectorAll('button').forEach(b=> b.onclick=()=>{ kind=b.dataset.kind; bEl('btKind').querySelectorAll('button').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); });
+  const add = ()=>{
+    const v = bEl('btInput').value.trim(); if(!v) return;
+    const min = parseInt(bEl('btMin').value, 10);
+    addBlockTask(group, v, kind, isNaN(min)?0:min);
+    bEl('btInput').value=''; bEl('btMin').value=''; draw(); refreshDiaCards();
+  };
+  bEl('btAddBtn').onclick = add;
+  bEl('btInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+  bEl('btClose').onclick = closeModal;
+  draw();
+  openModal();
+  // actualización en vivo del cronómetro en marcha
+  if(btTick) clearInterval(btTick);
+  btTick = setInterval(()=>{
+    if(!state.blockTimer) return;
+    const id = state.blockTimer.taskId, it = state.blockTasks.items.find(x=>x.id===id);
+    if(!it) return;
+    const span = modalBody.querySelector(`.bt-time[data-time="${id}"]`);
+    if(span){ const el=taskElapsed(it); span.textContent = fmtClock(el) + (it.duration?` / ${it.duration} min`:''); }
+    if(it.duration){ const bar = modalBody.querySelector(`.bt-bar[data-bar="${id}"] span`); if(bar) bar.style.width = Math.min(100, taskElapsed(it)/(it.duration*60)*100)+'%'; }
+  }, 1000);
+}
+let btTick = null;
+function refreshDiaCards(){ if(document.getElementById('view-dia').classList.contains('active')) renderDia(); }
 
 function openSettings(){
   modalBody.innerHTML = `
@@ -997,6 +1188,16 @@ async function requestNotif(){
 let lastNotifKey = '';
 function checkNotifications(){
   if(!state.notifications || Notification.permission!=='granted') return;
+
+  // recordatorios de tareas (se comprueban en cada tick, no solo al cambiar de minuto)
+  const nowMs = Date.now();
+  let dirty = false;
+  state.tasks.items.forEach(t=>{
+    if(t.done || t.notified || !t.due) return;
+    if(t.due <= nowMs){ notify('✅ '+t.title, t.notes || 'Recordatorio de tarea'); t.notified = true; dirty = true; }
+  });
+  if(dirty) save();
+
   const now = new Date();
   const hhmm = pad(now.getHours())+':'+pad(now.getMinutes());
   const stamp = todayKey()+' '+hhmm;
@@ -1088,6 +1289,10 @@ function runBreathing(){
   const circle = bEl('breathCircle');
   circle.style.transitionDuration = pace+'ms';
   bEl('breathPhase').textContent = 'Respira';
+  // botón para terminar las respiraciones cuando quieras y pasar a retener
+  const act = bEl('breathAction');
+  act.hidden = false; act.textContent = 'Terminar respiraciones ›';
+  bEl('breathAction2').hidden = true;
   let n = 0;
   const nextBreath = ()=>{
     if(breath.phase !== 'breathing') return;
@@ -1116,6 +1321,7 @@ function toRetention(){
   buzz(250); beep('hold');
   const action = bEl('breathAction');
   action.hidden = false; action.textContent = 'Ya, inhalar ›';
+  bEl('breathAction2').hidden = true;
   breath.tStart = Date.now();
   bEl('breathBig').textContent = '0:00';
   breath.timer = setInterval(()=>{
@@ -1131,6 +1337,7 @@ function retentionDone(){
 function toRecovery(){
   breath.phase = 'recovery';
   bEl('breathAction').hidden = true;
+  bEl('breathAction2').hidden = true;
   const circle = bEl('breathCircle');
   circle.style.transitionDuration = '2600ms';
   setCircle('big hold-full');
@@ -1149,8 +1356,27 @@ function recoveryDone(){
   breath.current.recovery = RECOVERY_SECS;
   breath.results.push(breath.current);
   buzz(150);
-  if(breath.round < state.breath.rounds) startRound();
+  if(breath.round < state.breath.rounds) toBetween();
   else finishBreath();
+}
+function endBreathsEarly(){
+  if(breath.phase !== 'breathing') return;
+  clearBreathTimer();
+  toRetention();
+}
+// Pausa entre rondas: seguir o terminar (guardando lo hecho)
+function toBetween(){
+  breath.phase = 'between';
+  clearBreathTimer();
+  bEl('breathCircle').style.transitionDuration = '900ms';
+  setCircle('small');
+  const last = breath.results[breath.results.length-1];
+  bEl('breathPhase').textContent = `Ronda ${breath.round} completada`;
+  bEl('breathBig').textContent = '✓';
+  bEl('breathHint').textContent = last ? `Retención: ${fmtClock(last.retention)} · descansa` : 'Descansa un momento';
+  buzz(120);
+  const a1 = bEl('breathAction'); a1.hidden = false; a1.textContent = 'Siguiente ronda ›';
+  const a2 = bEl('breathAction2'); a2.hidden = false; a2.textContent = 'Terminar y guardar';
 }
 function finishBreath(){
   breath.phase = 'done';
@@ -1176,10 +1402,52 @@ function stopBreath(){
   showBreathScreen('setup');
 }
 
-// Botón de acción central (según fase) y controles
-bEl('breathAction').onclick = ()=>{ if(breath.phase==='retention') retentionDone(); };
+/* --- Estadísticas de respiración --- */
+function fmtHold(s){
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  if(h) return `${h}h ${m}m`;
+  return `${m}:${pad(sec)}`;
+}
+function breathTotals(){
+  let rounds=0, hold=0, best=0;
+  (state.breath.sessions||[]).forEach(s=> s.rounds.forEach(r=>{ rounds++; hold+=r.retention||0; if((r.retention||0)>best) best=r.retention; }));
+  return { rounds, hold, best, sessions:(state.breath.sessions||[]).length };
+}
+function breathHoldByDay(dateKey){
+  let sum=0;
+  (state.breath.sessions||[]).forEach(s=>{ if(isoDate(new Date(s.ts))===dateKey) s.rounds.forEach(r=> sum+=r.retention||0); });
+  return sum;
+}
+function breathRoundsByDay(dateKey){
+  let n=0;
+  (state.breath.sessions||[]).forEach(s=>{ if(isoDate(new Date(s.ts))===dateKey) n+=s.rounds.length; });
+  return n;
+}
+function renderBreathToday(){
+  const el = bEl('breathTodayCard'); if(!el) return;
+  const tk = todayKey();
+  const rounds = breathRoundsByDay(tk), hold = breathHoldByDay(tk);
+  if(rounds){
+    el.innerHTML = `<div class="bm-ic">🫁</div><div class="bm-txt"><b>Respiración de hoy</b><span>${rounds} ronda${rounds===1?'':'s'} · ${fmtHold(hold)} en retención</span></div><button class="bm-go" data-goto="respirar">Respirar ›</button>`;
+  } else {
+    el.innerHTML = `<div class="bm-ic">🫁</div><div class="bm-txt"><b>Respiración</b><span>Aún no has respirado hoy</span></div><button class="bm-go" data-goto="respirar">Comenzar ›</button>`;
+  }
+  el.querySelector('[data-goto]').onclick = ()=> switchTab('respirar');
+}
+
+// Botones de acción (según fase) y controles
+bEl('breathAction').onclick = ()=>{
+  if(breath.phase==='breathing') endBreathsEarly();
+  else if(breath.phase==='retention') retentionDone();
+  else if(breath.phase==='between') startRound();
+};
+bEl('breathAction2').onclick = ()=>{ if(breath.phase==='between') finishBreath(); };
 bEl('breathStart').onclick = startBreath;
-bEl('breathStop').onclick = ()=>{ if(confirm('¿Terminar la sesión de respiración?')) stopBreath(); };
+bEl('breathStop').onclick = ()=>{
+  if(!confirm('¿Terminar la sesión de respiración?')) return;
+  if(breath.results.length) finishBreath();  // guarda las rondas completadas
+  else stopBreath();
+};
 bEl('breathAgain').onclick = startBreath;
 bEl('breathFinish').onclick = stopBreath;
 bEl('cfgSound').onchange = e=>{ state.breath.sound = e.target.checked; save(); };
@@ -1192,10 +1460,166 @@ document.querySelectorAll('#breathSetup [data-step]').forEach(b=>{
     const [key, delta] = b.dataset.step.split(/(?=[+-])/); // "rounds","-1" / "breaths","+5"
     const d = parseInt(delta, 10);
     if(key==='rounds') state.breath.rounds = Math.max(1, Math.min(10, state.breath.rounds + d));
-    if(key==='breaths') state.breath.breaths = Math.max(15, Math.min(60, state.breath.breaths + d));
+    if(key==='breaths') state.breath.breaths = Math.max(15, Math.min(100, state.breath.breaths + d));
     save(); renderBreathSetup();
   };
 });
+
+/* ============================================================
+   TAREAS · recordatorios estilo Reminders
+   ============================================================ */
+const REPEAT_LABEL = { daily:'Cada día', weekly:'Cada semana', monthly:'Cada mes' };
+function taskList(id){ return state.tasks.lists.find(l=>l.id===id); }
+function listColor(id){ const l=taskList(id); return l ? l.color : 'var(--primary)'; }
+function endOfToday(){ const d=new Date(); d.setHours(23,59,59,999); return d.getTime(); }
+function toLocalInput(ms){ const d=new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function advanceDue(ms, rep){ const d=new Date(ms); if(rep==='daily') d.setDate(d.getDate()+1); else if(rep==='weekly') d.setDate(d.getDate()+7); else if(rep==='monthly') d.setMonth(d.getMonth()+1); return d.getTime(); }
+function dueLabel(ms){
+  const d=new Date(ms), now=new Date();
+  const that=isoDate(d), today=isoDate(now), tom=isoDate(addDays(now,1)), yes=isoDate(addDays(now,-1));
+  const time = `${d.getHours()}:${pad(d.getMinutes())}`;
+  if(that===today) return `Hoy ${time}`;
+  if(that===tom) return `Mañana ${time}`;
+  if(that===yes) return `Ayer ${time}`;
+  return `${d.getDate()}/${d.getMonth()+1} ${time}`;
+}
+function dueBadge(t){
+  const over = !t.done && t.due < Date.now();
+  return `<span class="due ${over?'over':''}">🕑 ${dueLabel(t.due)}</span>`;
+}
+function taskScope(){
+  const f = state.tasks.filter, items = state.tasks.items, end = endOfToday();
+  let pending, title, inScope;
+  if(f==='hoy'){ inScope = t=> t.due && t.due<=end; title='Hoy'; }
+  else if(f==='prog'){ inScope = t=> !!t.due; title='Programadas'; }
+  else if(f==='flag'){ inScope = t=> t.flagged; title='Marcadas'; }
+  else if(f==='todas'){ inScope = ()=> true; title='Todas'; }
+  else { const l=taskList(f); inScope = t=> t.listId===f; title = l?l.name:'Lista'; }
+  pending = items.filter(t=>!t.done && inScope(t)).sort((a,b)=> (a.due||8e15)-(b.due||8e15) || a.createdAt-b.createdAt);
+  const doneItems = items.filter(t=>t.done && inScope(t)).sort((a,b)=> (b.doneAt||0)-(a.doneAt||0));
+  return { title, pending, doneItems };
+}
+function taskItemHtml(t){
+  const color = listColor(t.listId), list = taskList(t.listId);
+  const smart = ['hoy','prog','todas','flag'].includes(state.tasks.filter);
+  const meta = [];
+  if(t.notes) meta.push(`<span class="note">${escapeHtml(t.notes.split('\n')[0])}</span>`);
+  if(t.due) meta.push(dueBadge(t));
+  if(t.repeat && t.repeat!=='none') meta.push(`<span class="rep">🔁 ${REPEAT_LABEL[t.repeat]}</span>`);
+  if(smart && list) meta.push(`<span style="color:${color}">● ${escapeHtml(list.name)}</span>`);
+  return `<div class="tk-item ${t.done?'done':''}" style="--tk-color:${color}">
+    <button class="tk-check ${t.done?'done':''}" data-check="${t.id}">${t.done?'✓':''}</button>
+    <div class="tk-main" data-edit="${t.id}">
+      <div class="tk-title">${escapeHtml(t.title)}</div>
+      ${meta.length?`<div class="tk-meta">${meta.join('')}</div>`:''}
+    </div>
+    ${t.flagged?`<span class="tk-flag">🚩</span>`:''}
+  </div>`;
+}
+function renderTasks(){
+  const T = state.tasks, items = T.items, end = endOfToday();
+  bEl('tkNHoy').textContent = items.filter(t=>!t.done && t.due && t.due<=end).length;
+  bEl('tkNProg').textContent = items.filter(t=>!t.done && t.due).length;
+  bEl('tkNTodas').textContent = items.filter(t=>!t.done).length;
+  bEl('tkNFlag').textContent = items.filter(t=>!t.done && t.flagged).length;
+  document.querySelectorAll('.tk-tile').forEach(b=> b.classList.toggle('sel', b.dataset.smart===T.filter));
+
+  bEl('tkLists').innerHTML = T.lists.map(l=>{
+    const n = items.filter(t=>!t.done && t.listId===l.id).length;
+    return `<div class="tk-list-row ${T.filter===l.id?'sel':''}" data-list="${l.id}">
+      <span class="dot" style="background:${l.color}">☰</span>
+      <span class="nm">${escapeHtml(l.name)}</span><span class="ct">${n}</span><span class="cv">›</span></div>`;
+  }).join('');
+
+  const { title, pending, doneItems } = taskScope();
+  bEl('tkResultsTitle').textContent = title;
+  const sd = bEl('tkShowDone');
+  if(doneItems.length){ sd.hidden=false; sd.textContent = (T.showDone?'Ocultar':'Ver')+` completadas (${doneItems.length})`; }
+  else sd.hidden = true;
+
+  let html = pending.map(taskItemHtml).join('');
+  if(T.showDone && doneItems.length) html += doneItems.map(taskItemHtml).join('');
+  if(!html) html = `<div class="tk-empty">No hay tareas aquí todavía. Pulsa “+ Nueva tarea”.</div>`;
+  bEl('tkResults').innerHTML = html;
+
+  document.querySelectorAll('.tk-tile').forEach(b=> b.onclick=()=>{ T.filter=b.dataset.smart; T.showDone=false; save(); renderTasks(); });
+  document.querySelectorAll('[data-list]').forEach(b=> b.onclick=()=>{ T.filter=b.getAttribute('data-list'); T.showDone=false; save(); renderTasks(); });
+  bEl('tkResults').querySelectorAll('[data-check]').forEach(b=> b.onclick=e=>{ e.stopPropagation(); toggleTask(b.getAttribute('data-check')); });
+  bEl('tkResults').querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=> openTaskEditor(b.getAttribute('data-edit')));
+}
+function toggleTask(id){
+  const t = state.tasks.items.find(x=>x.id===id); if(!t) return;
+  if(t.done){ t.done=false; t.doneAt=null; }
+  else {
+    t.done = true; t.doneAt = Date.now(); buzz(60);
+    if(t.repeat && t.repeat!=='none' && t.due){
+      let nd = t.due; do { nd = advanceDue(nd, t.repeat); } while(nd <= Date.now());
+      state.tasks.items.push({ id:'t'+Date.now()+Math.random().toString(36).slice(2,5),
+        listId:t.listId, title:t.title, notes:t.notes, due:nd, flagged:t.flagged,
+        repeat:t.repeat, done:false, doneAt:null, notified:false, createdAt:Date.now() });
+    }
+  }
+  save(); renderTasks();
+}
+function deleteTask(id){ state.tasks.items = state.tasks.items.filter(t=>t.id!==id); save(); renderTasks(); toast('Tarea eliminada'); }
+function openTaskEditor(id){
+  const editing = id ? state.tasks.items.find(t=>t.id===id) : null;
+  const cur = editing || { title:'', notes:'', listId: (taskList(state.tasks.filter) ? state.tasks.filter : state.tasks.lists[0].id), due:null, flagged:false, repeat:'none' };
+  modalBody.innerHTML = `
+    <h2>${editing?'Editar tarea':'Nueva tarea'}</h2>
+    <div class="field"><label>Título</label><input id="tkTitle" value="${escapeHtml(cur.title)}" placeholder="¿Qué hay que hacer?"/></div>
+    <div class="field"><label>Notas</label><textarea id="tkNotes" rows="2">${escapeHtml(cur.notes||'')}</textarea></div>
+    <div class="field"><label>Lista</label><select id="tkList">${state.tasks.lists.map(l=>`<option value="${l.id}" ${l.id===cur.listId?'selected':''}>${escapeHtml(l.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>Fecha y hora (recordatorio)</label><input id="tkDue" type="datetime-local" value="${cur.due?toLocalInput(cur.due):''}"/></div>
+    <div class="field"><label>Repetir</label><select id="tkRepeat">
+      <option value="none">No repetir</option><option value="daily">Cada día</option><option value="weekly">Cada semana</option><option value="monthly">Cada mes</option>
+    </select></div>
+    <div class="field">
+      <label class="set-item" style="border:none;padding:0;background:none">
+        <span><span class="st">Marcar como destacada</span><span class="ss">Aparecerá en “Marcadas”</span></span>
+        <span class="switch"><input type="checkbox" id="tkFlag" ${cur.flagged?'checked':''}/><span class="track"></span><span class="thumb"></span></span>
+      </label>
+    </div>
+    <div class="modal-actions">
+      ${editing?`<button class="btn ghost" id="tkDelete" style="color:#a33">Eliminar</button>`:`<button class="btn ghost" id="tkCancel">Cancelar</button>`}
+      <button class="btn" id="tkSave">Guardar</button>
+    </div>`;
+  bEl('tkRepeat').value = cur.repeat || 'none';
+  bEl('tkSave').onclick = ()=>{
+    const title = bEl('tkTitle').value.trim();
+    if(!title){ toast('Escribe un título'); return; }
+    const dueVal = bEl('tkDue').value;
+    const data = { title, notes:bEl('tkNotes').value.trim(), listId:bEl('tkList').value,
+      due: dueVal ? new Date(dueVal).getTime() : null, flagged:bEl('tkFlag').checked, repeat:bEl('tkRepeat').value };
+    if(editing){ Object.assign(editing, data); editing.notified=false; }
+    else state.tasks.items.push(Object.assign({ id:'t'+Date.now()+Math.random().toString(36).slice(2,5), done:false, doneAt:null, notified:false, createdAt:Date.now() }, data));
+    save(); closeModal(); renderTasks(); toast(editing?'Tarea actualizada':'Tarea añadida');
+  };
+  if(editing) bEl('tkDelete').onclick = ()=>{ if(confirm('¿Eliminar esta tarea?')){ deleteTask(id); closeModal(); } };
+  else bEl('tkCancel').onclick = closeModal;
+  openModal();
+}
+function openListEditor(){
+  let chosen = '#1F3A5F';
+  modalBody.innerHTML = `
+    <h2>Nueva lista</h2>
+    <div class="msub">Agrupa tus tareas como en Recordatorios.</div>
+    <div class="field"><label>Nombre</label><input id="tkLName" placeholder="Trabajo, Casa, Compras…"/></div>
+    <div class="field"><label>Color</label><div class="color-swatches" id="tkLColors">${PALETTE.map(([n,c])=>`<div class="swatch ${c===chosen?'sel':''}" style="background:${c}" data-c="${c}" title="${n}"></div>`).join('')}</div></div>
+    <div class="modal-actions"><button class="btn ghost" id="tkLCancel">Cancelar</button><button class="btn" id="tkLSave">Crear lista</button></div>`;
+  modalBody.querySelectorAll('.swatch').forEach(s=> s.onclick=()=>{ chosen=s.dataset.c; modalBody.querySelectorAll('.swatch').forEach(x=>x.classList.remove('sel')); s.classList.add('sel'); });
+  bEl('tkLCancel').onclick = closeModal;
+  bEl('tkLSave').onclick = ()=>{
+    const name = bEl('tkLName').value.trim(); if(!name){ toast('Escribe un nombre'); return; }
+    const id = 'l'+Date.now();
+    state.tasks.lists.push({ id, name, color: chosen });
+    state.tasks.filter = id; save(); closeModal(); renderTasks(); toast('Lista creada');
+  };
+  openModal();
+}
+bEl('tkAdd').onclick = ()=> openTaskEditor(null);
+bEl('tkAddList').onclick = openListEditor;
+bEl('tkShowDone').onclick = ()=>{ state.tasks.showDone = !state.tasks.showDone; save(); renderTasks(); };
 
 /* ============================================================
    Navegación por pestañas
@@ -1213,6 +1637,7 @@ function switchTab(tab){
   if(tab==='dia') renderDia();
   if(tab==='diario') renderDiario();
   if(tab==='virtudes') renderVirtudes();
+  if(tab==='tareas') renderTasks();
   if(tab==='stats') renderStats();
   if(tab==='respirar' && (breath.phase==='idle' || breath.phase==='done')){ renderBreathSetup(); showBreathScreen('setup'); }
 }
@@ -1250,7 +1675,7 @@ document.getElementById('focusAuto').onclick = ()=>{ state.virtues.autoRotate=!s
 /* ============================================================
    Arranque
    ============================================================ */
-function renderAll(){ renderDia(); renderDiario(); renderVirtudes(); renderStats(); renderBreathSetup(); }
+function renderAll(){ renderDia(); renderDiario(); renderVirtudes(); renderStats(); renderBreathSetup(); renderTasks(); }
 
 function init(){
   setTheme(state.theme);
