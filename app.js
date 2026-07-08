@@ -51,6 +51,9 @@ const DEFAULT_ROLES = [
   { id:'dir-vespertina', name:'Dirección vespertina', color:'#7D6A3F', prep:[
     { off:-2, time:'20:00', title:'Preparar el orden del culto vespertino' },
     { off:-1, time:'20:00', title:'Escoger himnos y lecturas' } ]},
+  { id:'direccion', name:'Dirección de culto', color:'#5B6B7D', prep:[
+    { off:-2, time:'20:00', title:'Preparar el orden del culto' },
+    { off:-1, time:'20:00', title:'Escoger himnos y lecturas' } ]},
   { id:'alabanza', name:'Dirigir alabanza', color:'#C08A2E', prep:[
     { off:-5, time:'20:00', title:'Elegir las canciones' },
     { off:-4, time:'20:00', title:'Enviar el repertorio al equipo' },
