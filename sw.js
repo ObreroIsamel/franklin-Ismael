@@ -1,6 +1,6 @@
 /* Service worker: red primero para el shell (siempre lo último online),
    con respaldo desde caché para uso offline. */
-const CACHE = 'franklin-v9';
+const CACHE = 'franklin-v10';
 const ASSETS = [
   './',
   'index.html',

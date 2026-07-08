@@ -34,6 +34,35 @@ const DEFAULT_BLOCKS = [
 // para migrar bloques ya guardados sin "group"
 const GROUP_BY_ID = { b1:'morning', b2:'deep', b3:'light', b4:'deep', b5:'night', b6:'sleep' };
 
+// roles con su plantilla de preparación (off = días respecto al evento)
+const DEFAULT_ROLES = [
+  { id:'predicar', name:'Predicación', color:'#1F3A5F', prep:[
+    { off:-5, time:'20:00', title:'Escoger el pasaje' },
+    { off:-4, time:'20:00', title:'Estudiar y meditar el texto' },
+    { off:-2, time:'20:00', title:'Preparar el bosquejo' },
+    { off:-1, time:'20:00', title:'Practicar la predicación' } ]},
+  { id:'leccion', name:'Lección bíblica', color:'#4E6B54', prep:[
+    { off:-4, time:'20:00', title:'Estudiar la lección' },
+    { off:-2, time:'20:00', title:'Preparar la enseñanza' },
+    { off:-1, time:'20:00', title:'Repasar la lección' } ]},
+  { id:'dir-matutina', name:'Dirección matutina', color:'#9C6B1E', prep:[
+    { off:-2, time:'20:00', title:'Preparar el orden del culto matutino' },
+    { off:-1, time:'20:00', title:'Escoger himnos y lecturas de apertura' } ]},
+  { id:'dir-vespertina', name:'Dirección vespertina', color:'#7D6A3F', prep:[
+    { off:-2, time:'20:00', title:'Preparar el orden del culto vespertino' },
+    { off:-1, time:'20:00', title:'Escoger himnos y lecturas' } ]},
+  { id:'alabanza', name:'Dirigir alabanza', color:'#C08A2E', prep:[
+    { off:-5, time:'20:00', title:'Elegir las canciones' },
+    { off:-4, time:'20:00', title:'Enviar el repertorio al equipo' },
+    { off:-2, time:'19:00', title:'Ensayo con el equipo' } ]},
+  { id:'ninos', name:'Clase de niños', color:'#5B6B7D', prep:[
+    { off:-4, time:'20:00', title:'Elegir la lección' },
+    { off:-2, time:'20:00', title:'Preparar materiales / manualidad' } ]},
+  { id:'consejo', name:'Reunión con consejo', color:'#3A3F4A', prep:[
+    { off:-2, time:'20:00', title:'Revisar puntos acordados' },
+    { off:-1, time:'20:00', title:'Preparar temas a tratar' } ]},
+];
+
 const VIRTUES = [
   ['Templanza',    'No comer hasta la saciedad ni beber hasta embriagarse.'],
   ['Silencio',     'Hablar solo de aquello que beneficie a otros o a uno mismo; evitar la conversación trivial.'],
@@ -117,11 +146,15 @@ function defaultState(){
       sessions: [],    // [ {ts, rounds:[{retention, recovery}]} ]
     },
     tasks: {           // tareas / recordatorios estilo Reminders
-      lists: [ { id:'l-inbox', name:'Recordatorios', color:'#1F3A5F' } ],
-      items: [],       // [ {id,listId,title,notes,due,flagged,done,doneAt,repeat,createdAt,notified} ]
+      lists: [ { id:'l-inbox', name:'Recordatorios', color:'#1F3A5F' }, { id:'l-church', name:'Iglesia', color:'#5B6B7D' } ],
+      items: [],       // [ {id,listId,title,notes,due,flagged,done,doneAt,repeat,createdAt,notified,eventId} ]
       filter: 'hoy',   // 'hoy'|'prog'|'todas'|'flag'|listId
       showDone: false,
+      view: 'lista',   // 'lista' | 'cal'
     },
+    events: [],        // eventos del calendario {id,date,time,title,role,notes,source,createdAt}
+    roles: JSON.parse(JSON.stringify(DEFAULT_ROLES)),
+    cal: { month: null, selected: null },
     blockTasks: {      // tareas dentro de cada bloque de Mi Día
       items: [],       // + campos de tiempo: duration(min objetivo), spent(seg acumulados)
     },
@@ -145,6 +178,13 @@ function load(){
     if(!merged.blockTasks || !Array.isArray(merged.blockTasks.items)) merged.blockTasks = { items: [] };
     // asigna grupo a bloques guardados sin él
     (merged.blocks||[]).forEach(b=>{ if(!b.group) b.group = GROUP_BY_ID[b.id] || b.id; });
+    // calendario y eventos
+    if(!Array.isArray(merged.events)) merged.events = [];
+    if(!Array.isArray(merged.roles) || !merged.roles.length) merged.roles = JSON.parse(JSON.stringify(DEFAULT_ROLES));
+    else DEFAULT_ROLES.forEach(dr=>{ if(!merged.roles.some(r=>r.id===dr.id)) merged.roles.push(JSON.parse(JSON.stringify(dr))); });
+    if(!merged.cal) merged.cal = { month: null, selected: null };
+    if(!merged.tasks.view) merged.tasks.view = 'lista';
+    if(!merged.tasks.lists.some(l=>l.id==='l-church')) merged.tasks.lists.push({ id:'l-church', name:'Iglesia', color:'#5B6B7D' });
     // migración: convierte el antiguo campo único "free" en una entrada del registro
     if(merged.journal){
       for(const k of Object.keys(merged.journal)){
@@ -1562,9 +1602,9 @@ function toggleTask(id){
   save(); renderTasks();
 }
 function deleteTask(id){ state.tasks.items = state.tasks.items.filter(t=>t.id!==id); save(); renderTasks(); toast('Tarea eliminada'); }
-function openTaskEditor(id){
+function openTaskEditor(id, presetDue){
   const editing = id ? state.tasks.items.find(t=>t.id===id) : null;
-  const cur = editing || { title:'', notes:'', listId: (taskList(state.tasks.filter) ? state.tasks.filter : state.tasks.lists[0].id), due:null, flagged:false, repeat:'none' };
+  const cur = editing || { title:'', notes:'', listId: (taskList(state.tasks.filter) ? state.tasks.filter : state.tasks.lists[0].id), due: presetDue||null, flagged:false, repeat:'none' };
   modalBody.innerHTML = `
     <h2>${editing?'Editar tarea':'Nueva tarea'}</h2>
     <div class="field"><label>Título</label><input id="tkTitle" value="${escapeHtml(cur.title)}" placeholder="¿Qué hay que hacer?"/></div>
@@ -1622,6 +1662,179 @@ bEl('tkAddList').onclick = openListEditor;
 bEl('tkShowDone').onclick = ()=>{ state.tasks.showDone = !state.tasks.showDone; save(); renderTasks(); };
 
 /* ============================================================
+   CALENDARIO · dentro de Tareas, sincronizado con eventos y tareas
+   ============================================================ */
+function roleById(id){ return state.roles.find(r=>r.id===id); }
+function roleColor(id){ const r=roleById(id); return r ? r.color : 'var(--gold)'; }
+function ensureChurchList(){ if(!taskList('l-church')) state.tasks.lists.push({ id:'l-church', name:'Iglesia', color:'#5B6B7D' }); }
+function eventsOn(dateKey){ return state.events.filter(e=>e.date===dateKey); }
+function tasksOn(dateKey){ return state.tasks.items.filter(t=>t.due && isoDate(new Date(t.due))===dateKey); }
+
+function setTaskView(v){
+  state.tasks.view = v; save();
+  bEl('tkListView').hidden = v!=='lista';
+  bEl('tkCalView').hidden = v!=='cal';
+  bEl('tkViewToggle').querySelectorAll('button').forEach(b=> b.classList.toggle('sel', b.dataset.view===v));
+  if(v==='cal') renderCalendar(); else renderTasks();
+}
+function calMonth(){
+  if(!state.cal.month){ const n=new Date(); state.cal.month = n.getFullYear()+'-'+pad(n.getMonth()+1); }
+  const [y,m] = state.cal.month.split('-').map(Number);
+  return { y, m };
+}
+function shiftMonth(delta){
+  const { y, m } = calMonth();
+  const d = new Date(y, m-1+delta, 1);
+  state.cal.month = d.getFullYear()+'-'+pad(d.getMonth()+1); save(); renderCalendar();
+}
+function renderCalendar(){
+  const { y, m } = calMonth();
+  bEl('calTitle').textContent = `${MONTHS[m-1]} ${y}`;
+  const startDow = dowMon(new Date(y, m-1, 1));
+  const days = new Date(y, m, 0).getDate();
+  const tk = todayKey();
+  let cells = '';
+  for(let i=0;i<startDow;i++) cells += `<div class="cal-cell blank"></div>`;
+  for(let d=1; d<=days; d++){
+    const dateKey = `${y}-${pad(m)}-${pad(d)}`;
+    const isSat = new Date(y, m-1, d).getDay()===6;
+    const evs = eventsOn(dateKey);
+    const tks = tasksOn(dateKey).filter(t=>!t.done);
+    const dots = evs.slice(0,3).map(e=>`<i style="background:${roleColor(e.role)}"></i>`);
+    if(tks.length) dots.push(`<i style="background:var(--ink-soft)"></i>`);
+    const evMark = evs.length ? `<span class="cal-ev" style="background:${roleColor(evs[0].role)}"></span>` : '';
+    cells += `<div class="cal-cell ${dateKey===tk?'today':''} ${dateKey===state.cal.selected?'sel':''} ${isSat?'sat':''}" data-day="${dateKey}">
+      ${evMark}<span class="cd">${d}</span><div class="cal-dots">${dots.join('')}</div>
+    </div>`;
+  }
+  bEl('calGrid').innerHTML = cells;
+  bEl('calGrid').querySelectorAll('[data-day]').forEach(c=> c.onclick=()=>{ state.cal.selected = c.getAttribute('data-day'); save(); renderCalendar(); });
+  renderCalDay();
+}
+function renderCalDay(){
+  const el = bEl('calDay'), sel = state.cal.selected;
+  if(!sel){ el.innerHTML=''; return; }
+  const [y,mo,da] = sel.split('-').map(Number), d = new Date(y, mo-1, da);
+  const evs = eventsOn(sel);
+  const tks = tasksOn(sel).sort((a,b)=>a.due-b.due);
+  let rows = '';
+  evs.forEach(e=>{
+    const r = roleById(e.role);
+    rows += `<div class="cal-ev-row">
+      <span class="er-dot" style="background:${roleColor(e.role)}"></span>
+      <div class="er-b"><div class="er-t">${escapeHtml(e.title)}</div>
+      <div class="er-s">${e.time?e.time+' · ':''}${r?escapeHtml(r.name):'Evento'}${e.notes?' · '+escapeHtml(e.notes):''}</div></div>
+      <button class="er-del" data-evedit="${e.id}">✎</button>
+      <button class="er-del" data-evdel="${e.id}">🗑</button>
+    </div>`;
+  });
+  tks.forEach(t=>{
+    const dd = new Date(t.due);
+    rows += `<div class="cal-ev-row">
+      <button class="tk-check ${t.done?'done':''}" data-caldone="${t.id}" style="--tk-color:${listColor(t.listId)}">${t.done?'✓':''}</button>
+      <div class="er-b"><div class="er-t" style="${t.done?'text-decoration:line-through;color:var(--ink-soft)':''}">${escapeHtml(t.title)}</div>
+      <div class="er-s">${dd.getHours()}:${pad(dd.getMinutes())} · tarea</div></div>
+    </div>`;
+  });
+  if(!rows) rows = `<div class="cal-empty">Nada programado este día.</div>`;
+  el.innerHTML = `<div class="cal-day-card">
+    <h3>${DAY_FULL[dowMon(d)]}, ${d.getDate()} de ${MONTHS[d.getMonth()]}</h3>
+    ${rows}
+    <div class="cal-day-actions">
+      <button class="btn" id="calAddEvent">+ Evento</button>
+      <button class="btn ghost" id="calAddTask">+ Tarea</button>
+    </div></div>`;
+  el.querySelectorAll('[data-caldone]').forEach(b=> b.onclick=()=>{ toggleTask(b.getAttribute('data-caldone')); renderCalendar(); });
+  el.querySelectorAll('[data-evdel]').forEach(b=> b.onclick=()=>{ if(confirm('¿Eliminar este evento y sus tareas de preparación?')){ deleteEvent(b.getAttribute('data-evdel')); renderCalendar(); } });
+  el.querySelectorAll('[data-evedit]').forEach(b=> b.onclick=()=> openEventEditor(sel, b.getAttribute('data-evedit')));
+  bEl('calAddEvent').onclick = ()=> openEventEditor(sel, null);
+  bEl('calAddTask').onclick = ()=>{ const dd=new Date(y,mo-1,da,9,0,0,0); openTaskEditor(null, dd.getTime()); };
+}
+function genPrepTasks(ev){
+  const role = roleById(ev.role); if(!role) return;
+  ensureChurchList();
+  role.prep.forEach((p,idx)=>{
+    const d = new Date(ev.date+'T00:00:00'); d.setDate(d.getDate()+p.off);
+    const [h,mm] = (p.time||'20:00').split(':').map(Number); d.setHours(h,mm,0,0);
+    state.tasks.items.push({ id:'t'+Date.now()+idx+Math.random().toString(36).slice(2,5), listId:'l-church',
+      title:p.title, notes:role.name+' · '+ev.title+' ('+ev.date+')', due:d.getTime(),
+      flagged:false, repeat:'none', done:false, doneAt:null, notified:false, createdAt:Date.now(), eventId:ev.id });
+  });
+}
+function removePrepTasks(eventId){ state.tasks.items = state.tasks.items.filter(t=>t.eventId!==eventId); }
+function deleteEvent(id){ removePrepTasks(id); state.events = state.events.filter(e=>e.id!==id); save(); }
+function openEventEditor(dateKey, eventId){
+  const editing = eventId ? state.events.find(e=>e.id===eventId) : null;
+  const cur = editing || { date:dateKey, time:'18:00', title:'', role:'', notes:'' };
+  const [y,mo,da] = dateKey.split('-').map(Number), dd = new Date(y,mo-1,da);
+  modalBody.innerHTML = `
+    <h2>${editing?'Editar evento':'Nuevo evento'}</h2>
+    <div class="msub">${DAY_FULL[dowMon(dd)]}, ${dd.getDate()} de ${MONTHS[dd.getMonth()]}</div>
+    <div class="field"><label>Rol / responsabilidad</label><select id="evRole">
+      <option value="">— Sin rol —</option>
+      ${state.roles.map(r=>`<option value="${r.id}" ${r.id===cur.role?'selected':''}>${escapeHtml(r.name)}</option>`).join('')}
+    </select></div>
+    <div class="field"><label>Título</label><input id="evTitle" value="${escapeHtml(cur.title||'')}" placeholder="Servicio del sábado"/></div>
+    <div class="field"><label>Hora</label><input id="evTime" type="time" value="${cur.time||'18:00'}"/></div>
+    <div class="field"><label>Notas</label><textarea id="evNotes" rows="2">${escapeHtml(cur.notes||'')}</textarea></div>
+    <label class="set-item" style="border:none;padding:0;background:none;margin-bottom:4px">
+      <span><span class="st">Generar preparación</span><span class="ss">Crea las tareas de la semana según el rol</span></span>
+      <span class="switch"><input type="checkbox" id="evPrep" checked/><span class="track"></span><span class="thumb"></span></span>
+    </label>
+    <div class="modal-actions">
+      ${editing?`<button class="btn ghost" id="evDelete" style="color:#a33">Eliminar</button>`:`<button class="btn ghost" id="evCancel">Cancelar</button>`}
+      <button class="btn" id="evSave">Guardar</button>
+    </div>`;
+  bEl('evSave').onclick = ()=>{
+    const role = bEl('evRole').value;
+    const title = bEl('evTitle').value.trim() || (roleById(role)?roleById(role).name:'Evento');
+    const data = { date:dateKey, time:bEl('evTime').value, title, role, notes:bEl('evNotes').value.trim() };
+    const genPrep = bEl('evPrep').checked;
+    if(editing){ removePrepTasks(editing.id); Object.assign(editing, data); if(genPrep && role) genPrepTasks(editing); }
+    else { const ev = Object.assign({ id:'ev'+Date.now()+Math.random().toString(36).slice(2,5), source:'manual', createdAt:Date.now() }, data); state.events.push(ev); if(genPrep && role) genPrepTasks(ev); }
+    save(); closeModal(); renderCalendar(); renderTasks(); toast(editing?'Evento actualizado':'Evento añadido');
+  };
+  if(editing) bEl('evDelete').onclick = ()=>{ if(confirm('¿Eliminar evento y su preparación?')){ deleteEvent(eventId); closeModal(); renderCalendar(); } };
+  else bEl('evCancel').onclick = closeModal;
+  openModal();
+}
+function openImportProgram(){
+  modalBody.innerHTML = `
+    <h2>Importar programa</h2>
+    <div class="msub">Pega el bloque de eventos (JSON) que te preparó tu asistente. Se añadirá al calendario y se generará la preparación de cada uno.</div>
+    <div class="field"><textarea id="progJson" rows="8" placeholder='{ "events": [ {"date":"2026-07-12","role":"predicar","time":"18:00"} ] }' style="font-family:monospace;font-size:12.5px"></textarea></div>
+    <div class="msub" style="font-size:12px">Roles válidos: ${state.roles.map(r=>r.id).join(', ')}</div>
+    <div class="modal-actions"><button class="btn ghost" id="progCancel">Cancelar</button><button class="btn" id="progImport">Importar</button></div>`;
+  bEl('progCancel').onclick = closeModal;
+  bEl('progImport').onclick = ()=>{
+    let data; try { data = JSON.parse(bEl('progJson').value); } catch(e){ toast('El texto no es un JSON válido'); return; }
+    // roles opcionales en el JSON (upsert por id)
+    if(data && Array.isArray(data.roles)){
+      data.roles.forEach(nr=>{ if(!nr.id) return; const i=state.roles.findIndex(r=>r.id===nr.id); if(i>=0) state.roles[i]=nr; else state.roles.push(nr); });
+    }
+    const evs = Array.isArray(data) ? data : (data.events||[]);
+    if(!evs.length){ toast('No se encontraron eventos'); return; }
+    let added = 0;
+    evs.forEach(e=>{
+      if(!e.date) return;
+      const role = e.role || '';
+      if(state.events.some(x=>x.date===e.date && x.role===role)) return; // evita duplicados
+      const ev = { id:'ev'+Date.now()+added+Math.random().toString(36).slice(2,4), date:e.date, time:e.time||'18:00',
+        title:e.title || (roleById(role)?roleById(role).name:'Evento'), role, notes:e.notes||'', source:'program', createdAt:Date.now() };
+      state.events.push(ev);
+      if(role) genPrepTasks(ev);
+      added++;
+    });
+    save(); closeModal(); renderCalendar(); renderTasks(); toast(`Importados ${added} evento(s) con su preparación`);
+  };
+  openModal();
+}
+bEl('tkViewToggle').querySelectorAll('button').forEach(b=> b.onclick=()=> setTaskView(b.dataset.view));
+bEl('calPrev').onclick = ()=> shiftMonth(-1);
+bEl('calNext').onclick = ()=> shiftMonth(1);
+bEl('calImport').onclick = openImportProgram;
+
+/* ============================================================
    Navegación por pestañas
    ============================================================ */
 const TAB_TITLES = { dia:'Mi Día', diario:'Diario', virtudes:'Virtudes', respirar:'Respiración', stats:'Estadísticas' };
@@ -1637,7 +1850,7 @@ function switchTab(tab){
   if(tab==='dia') renderDia();
   if(tab==='diario') renderDiario();
   if(tab==='virtudes') renderVirtudes();
-  if(tab==='tareas') renderTasks();
+  if(tab==='tareas') setTaskView(state.tasks.view||'lista');
   if(tab==='stats') renderStats();
   if(tab==='respirar' && (breath.phase==='idle' || breath.phase==='done')){ renderBreathSetup(); showBreathScreen('setup'); }
 }
