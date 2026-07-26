@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F3A5F" />
+  <title>De Adán a las 12 tribus · Edades superpuestas</title>
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>
+    /* Aplica el tema antes de pintar para evitar parpadeo.
+       Hereda el tema elegido en la app Método Franklin si existe. */
+    (function () {
+      let t = localStorage.getItem('edades_theme');
+      if (!t) { try { t = JSON.parse(localStorage.getItem('franklin_state') || '{}').theme; } catch (e) {} }
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    :root {
+      --navy: #1F3A5F;
+      --gold: #9C6B1E;
+      --header-bg: #1F3A5F;
+      --bg: #F4EFE6;
+      --surface: #FBF8F2;
+      --surface-2: #F0E9DC;
+      --ink: #23262B;
+      --ink-soft: #6B6B74;
+      --ink-muted: #898781;
+      --line: #E0D6C4;
+      --grid: #E7DFD0;
+      --accent: #9C6B1E;
+      --primary: #1F3A5F;
+      --shadow: 0 2px 12px rgba(31, 58, 95, .08);
+      --radius: 16px;
+      --font-serif: Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      /* Serie por época (paleta categórica validada, modo claro) */
+      --s1: #2a78d6;   /* Antediluvianos */
+      --s2: #eb6834;   /* De Sem a Taré */
+      --s3: #1baf7a;   /* Patriarcas */
+      --s4: #eda100;   /* Hijos de Jacob */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light;
+    }
+    html[data-theme="dark"] {
+      --header-bg: #232A36;
+      --bg: #1A1D22;
+      --surface: #23272E;
+      --surface-2: #2C313A;
+      --ink: #ECE6DA;
+      --ink-soft: #9AA0AB;
+      --ink-muted: #8A8F98;
+      --line: #363C46;
+      --grid: #2E333C;
+      --accent: #C89148;
+      --primary: #6E93C4;
+      --shadow: 0 2px 12px rgba(0,0,0,.3);
+      /* Mismos tonos, escalonados para la superficie oscura */
+      --s1: #3987e5;
+      --s2: #d95926;
+      --s3: #199e70;
+      --s4: #c98500;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      padding-bottom: calc(24px + var(--safe-bottom));
+    }
+
+    header.top {
+      background: var(--header-bg);
+      color: #F4EFE6;
+      padding: calc(14px + var(--safe-top)) 18px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header.top a.back {
+      color: #F4EFE6;
+      text-decoration: none;
+      font-size: 14px;
+      opacity: .85;
+      white-space: nowrap;
+    }
+    header.top .titles { flex: 1; min-width: 0; }
+    header.top h1 {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      margin: 0;
+      line-height: 1.25;
+    }
+    header.top .sub { font-size: 12.5px; opacity: .8; }
+    .icon-btn {
+      width: 38px; height: 38px; flex: none;
+      border-radius: 11px;
+      border: 1px solid rgba(244,239,230,.25);
+      background: rgba(244,239,230,.12);
+      color: #F4EFE6;
+      font-size: 17px;
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+
+    main { max-width: 1060px; margin: 0 auto; padding: 16px 14px 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-family: var(--font-serif);
+      font-size: 16.5px;
+      margin: 0 0 8px;
+      color: var(--primary);
+    }
+
+    /* Controles */
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin-bottom: 12px;
+    }
+    .seg {
+      display: inline-flex; border: 1px solid var(--line); border-radius: 11px;
+      overflow: hidden; background: var(--surface);
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--ink-soft);
+      font-size: 12.5px; padding: 7px 12px; cursor: pointer; font-family: inherit;
+    }
+    .seg button.active { background: var(--primary); color: #F4EFE6; }
+    .hint { font-size: 12px; color: var(--ink-soft); }
+
+    /* Leyenda */
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
+    .legend .li { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-soft); }
+    .legend .chip { width: 13px; height: 13px; border-radius: 4px; flex: none; }
+
+    /* Gráfico */
+    .chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .chart-wrap { position: relative; min-width: 740px; }
+    svg.viz { display: block; width: 100%; height: auto; }
+    svg.viz text { font-family: var(--font-sans); }
+    .bar { cursor: pointer; outline: none; }
+    .bar:focus-visible { stroke: var(--ink); stroke-width: 2px; }
+    .bar.dim { opacity: .22; }
+    .rowlabel { fill: var(--ink); font-size: 12.5px; }
+    .rowlabel.dim { opacity: .35; }
+    .agelabel { fill: var(--ink-muted); font-size: 11px; }
+    .ticklabel { fill: var(--ink-muted); font-size: 11px; }
+    .gridline { stroke: var(--grid); stroke-width: 1; }
+    .groupline { stroke: var(--line); stroke-width: 1; }
+    .floodline { stroke: var(--ink-muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .floodlabel { fill: var(--ink-soft); font-size: 11.5px; font-weight: 600; }
+
+    /* Tooltip */
+    .tooltip {
+      position: absolute; z-index: 5; pointer-events: none;
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 12px; box-shadow: var(--shadow);
+      padding: 10px 12px; font-size: 12.5px; max-width: 260px;
+      display: none;
+    }
+    .tooltip b { font-size: 13.5px; }
+    .tooltip .tt-group { font-size: 11px; color: var(--ink-soft); margin-bottom: 4px; }
+    .tooltip .tt-row { color: var(--ink-soft); }
+    .tooltip .tt-row strong { color: var(--ink); font-weight: 600; }
+    .tooltip .tt-note { margin-top: 5px; font-style: italic; color: var(--ink-soft); font-size: 11.5px; }
+
+    /* Panel de contemporáneos */
+    #panel { display: none; }
+    #panel.open { display: block; }
+    #panel .p-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    #panel .p-head .dot { width: 13px; height: 13px; border-radius: 4px; display: inline-block; transform: translateY(1px); }
+    #panel .p-meta { font-size: 12.5px; color: var(--ink-soft); margin: 4px 0 10px; }
+    #panel .close {
+      margin-left: auto; border: 1px solid var(--line); background: var(--surface-2);
+      color: var(--ink-soft); border-radius: 9px; font-size: 12px; padding: 4px 10px; cursor: pointer;
+    }
+    .co-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; }
+    .co-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+    .co-item .chip { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+    .co-item .yrs { margin-left: auto; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .co-none { font-size: 12.5px; color: var(--ink-soft); font-style: italic; }
+
+    /* Tabla */
+    details.tablebox summary {
+      cursor: pointer; font-family: var(--font-serif); font-size: 16.5px;
+      color: var(--primary); font-weight: 600; list-style: none;
+    }
+    details.tablebox summary::-webkit-details-marker { display: none; }
+    details.tablebox summary::before { content: '▸ '; }
+    details.tablebox[open] summary::before { content: '▾ '; }
+    .table-scroll { overflow-x: auto; margin-top: 10px; }
+    table.data {
+      border-collapse: collapse; width: 100%; font-size: 12.5px; min-width: 620px;
+    }
+    table.data th, table.data td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+    table.data th { color: var(--ink-soft); font-weight: 600; font-size: 11.5px; }
+    table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.data th.num { text-align: right; }
+    table.data .chip { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 7px; transform: translateY(1px); }
+
+    ul.notes { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-soft); }
+    ul.notes li { margin-bottom: 6px; }
+    ul.notes b { color: var(--ink); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="back" href="index.html" aria-label="Volver a Mi Día">‹ Mi Día</a>
+    <div class="titles">
+      <h1>De Adán a las 12 tribus de Israel</h1>
+      <div class="sub">Líneas de vida superpuestas · Génesis 5 y 11</div>
+    </div>
+    <button class="icon-btn" id="themeBtn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Escala de años">
+          <button id="modeAM" class="active">Año del mundo (AM)</button>
+          <button id="modeBC">a.C. (Ussher)</button>
+        </div>
+        <span class="hint">Toca un personaje para ver con quién convivió.</span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="chart-scroll">
+        <div class="chart-wrap" id="chartWrap">
+          <div class="tooltip" id="tooltip" role="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="panel" aria-live="polite"></section>
+
+    <section class="card">
+      <h2>Datos curiosos</h2>
+      <ul class="notes">
+        <li><b>Adán conoció a Lamec</b>, el padre de Noé: coincidieron 56 años (Lamec nació en 874 AM y Adán murió en 930 AM). Solo Noé, entre los de su línea, no llegó a conocer a Adán.</li>
+        <li><b>Matusalén</b>, el hombre más longevo de la Biblia (969 años), murió exactamente el año del Diluvio (1656 AM).</li>
+        <li><b>Enoc no murió</b>: «caminó con Dios y desapareció, porque Dios se lo llevó» (Gn 5:24), a los 365 años.</li>
+        <li><b>Sem</b>, hijo de Noé, sobrevivió a Abraham y aún vivía cuando Jacob tenía 50 años (murió en 2158 AM).</li>
+        <li><b>Heber</b> —de quien procede el nombre «hebreo»— vivió hasta que Jacob tenía 79 años: fue el más longevo de los nacidos después del Diluvio (464 años).</li>
+        <li><b>Noé y Abraham</b> coincidieron 58 años (Noé murió en 2006 AM; Abraham nació en 1948 AM).</li>
+        <li>Tras el Diluvio las vidas se acortan de forma escalonada: de los 600 años de Sem a los 205 de Taré, los 147 de Jacob y los 110 de José.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <details class="tablebox">
+        <summary>Tabla de datos completa</summary>
+        <div class="table-scroll" id="tableBox"></div>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>Notas sobre la cronología</h2>
+      <ul class="notes">
+        <li>Cronología según el <b>texto masorético</b> (Gn 5; 11:10-32; 21:5; 25:26; 47:28; Éx 6:16). Los años se cuentan en «Anno Mundi» (AM): años desde la creación de Adán.</li>
+        <li>La equivalencia <b>a.C.</b> sigue la cronología de Ussher (creación en 4004 a.C.) y es aproximada.</li>
+        <li><b>Abram</b> se sitúa en 1948 AM leyendo Gn 11:26 con Taré de 70 años. Otra lectura (Hch 7:4 con Gn 12:4) lo situaría en 2008 AM, con Taré de 130.</li>
+        <li>Los nacimientos de los <b>12 hijos de Jacob</b> se estiman entre los años 84 y 100 de Jacob (Gn 29–30; el de José se calcula de Gn 41:46; 45:6; 47:9). Se marcan con «≈».</li>
+        <li>De los 12 hijos, la Biblia solo registra la edad final de <b>José</b> (110 años, Gn 50:26) y <b>Leví</b> (137 años, Éx 6:16). Las demás duraciones (barras punteadas) proceden de la tradición extrabíblica (<i>Testamentos de los Doce Patriarcas</i>).</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  'use strict';
+
+  /* ============ DATOS ============
+     nac: año Anno Mundi de nacimiento · vida: años vividos
+     estNac / estVida: valor estimado (no registrado en la Biblia) */
+  const GRUPOS = [
+    { id: 'ante', nombre: 'Antediluvianos',  var: '--s1' },
+    { id: 'sem',  nombre: 'De Sem a Taré',   var: '--s2' },
+    { id: 'pat',  nombre: 'Patriarcas',      var: '--s3' },
+    { id: 'trib', nombre: 'Los 12 hijos de Jacob (tribus)', var: '--s4' },
+  ];
+
+  const PERSONAS = [
+    { n: 'Adán',       g: 'ante', nac: 0,    vida: 930, cita: 'Gn 5:1-5',   padre: null },
+    { n: 'Set',        g: 'ante', nac: 130,  vida: 912, cita: 'Gn 5:6-8',   padre: 'Adán', edadPadre: 130 },
+    { n: 'Enós',       g: 'ante', nac: 235,  vida: 905, cita: 'Gn 5:9-11',  padre: 'Set', edadPadre: 105 },
+    { n: 'Cainán',     g: 'ante', nac: 325,  vida: 910, cita: 'Gn 5:12-14', padre: 'Enós', edadPadre: 90 },
+    { n: 'Mahalaleel', g: 'ante', nac: 395,  vida: 895, cita: 'Gn 5:15-17', padre: 'Cainán', edadPadre: 70 },
+    { n: 'Jared',      g: 'ante', nac: 460,  vida: 962, cita: 'Gn 5:18-20', padre: 'Mahalaleel', edadPadre: 65 },
+    { n: 'Enoc',       g: 'ante', nac: 622,  vida: 365, cita: 'Gn 5:21-24', padre: 'Jared', edadPadre: 162,
+      nota: 'No murió: «caminó con Dios y desapareció, porque Dios se lo llevó».' },
+    { n: 'Matusalén',  g: 'ante', nac: 687,  vida: 969, cita: 'Gn 5:25-27', padre: 'Enoc', edadPadre: 65,
+      nota: 'El más longevo. Murió el año del Diluvio.' },
+    { n: 'Lamec',      g: 'ante', nac: 874,  vida: 777, cita: 'Gn 5:28-31', padre: 'Matusalén', edadPadre: 187 },
+    { n: 'Noé',        g: 'ante', nac: 1056, vida: 950, cita: 'Gn 9:29',    padre: 'Lamec', edadPadre: 182,
+      nota: 'El Diluvio llegó en su año 600 (1656 AM).' },
+
+    { n: 'Sem',        g: 'sem', nac: 1558, vida: 600, cita: 'Gn 11:10-11', padre: 'Noé', edadPadre: 502 },
+    { n: 'Arfaxad',    g: 'sem', nac: 1658, vida: 438, cita: 'Gn 11:12-13', padre: 'Sem', edadPadre: 100,
+      nota: 'Nació dos años después del Diluvio.' },
+    { n: 'Sala',       g: 'sem', nac: 1693, vida: 433, cita: 'Gn 11:14-15', padre: 'Arfaxad', edadPadre: 35 },
+    { n: 'Heber',      g: 'sem', nac: 1723, vida: 464, cita: 'Gn 11:16-17', padre: 'Sala', edadPadre: 30,
+      nota: 'De su nombre procede «hebreo».' },
+    { n: 'Peleg',      g: 'sem', nac: 1757, vida: 239, cita: 'Gn 11:18-19', padre: 'Heber', edadPadre: 34,
+      nota: '«En sus días fue repartida la tierra» (Gn 10:25).' },
+    { n: 'Reu',        g: 'sem', nac: 1787, vida: 239, cita: 'Gn 11:20-21', padre: 'Peleg', edadPadre: 30 },
+    { n: 'Serug',      g: 'sem', nac: 1819, vida: 230, cita: 'Gn 11:22-23', padre: 'Reu', edadPadre: 32 },
+    { n: 'Nacor',      g: 'sem', nac: 1849, vida: 148, cita: 'Gn 11:24-25', padre: 'Serug', edadPadre: 30 },
+    { n: 'Taré',       g: 'sem', nac: 1878, vida: 205, cita: 'Gn 11:26,32', padre: 'Nacor', edadPadre: 29 },
+
+    { n: 'Abraham',    g: 'pat', nac: 1948, vida: 175, cita: 'Gn 25:7',  padre: 'Taré', edadPadre: 70,
+      nota: 'Según la lectura de Gn 11:26 (ver notas).' },
+    { n: 'Isaac',      g: 'pat', nac: 2048, vida: 180, cita: 'Gn 35:28', padre: 'Abraham', edadPadre: 100 },
+    { n: 'Jacob (Israel)', g: 'pat', nac: 2108, vida: 147, cita: 'Gn 47:28', padre: 'Isaac', edadPadre: 60 },
+
+    { n: 'Rubén',    g: 'trib', nac: 2193, vida: 125, estNac: true, estVida: true, cita: 'Gn 29:32', padre: 'Jacob', madre: 'Lea' },
+    { n: 'Simeón',   g: 'trib', nac: 2194, vida: 120, estNac: true, estVida: true, cita: 'Gn 29:33', padre: 'Jacob', madre: 'Lea' },
+    { n: 'Leví',     g: 'trib', nac: 2195, vida: 137, estNac: true, cita: 'Éx 6:16', padre: 'Jacob', madre: 'Lea',
+      nota: 'Su edad final sí consta en la Biblia: 137 años.' },
+    { n: 'Judá',     g: 'trib', nac: 2196, vida: 119, estNac: true, estVida: true, cita: 'Gn 29:35', padre: 'Jacob', madre: 'Lea' },
+    { n: 'Dan',      g: 'trib', nac: 2196, vida: 125, estNac: true, estVida: true, cita: 'Gn 30:6',  padre: 'Jacob', madre: 'Bilha' },
+    { n: 'Neftalí',  g: 'trib', nac: 2197, vida: 132, estNac: true, estVida: true, cita: 'Gn 30:8',  padre: 'Jacob', madre: 'Bilha' },
+    { n: 'Gad',      g: 'trib', nac: 2197, vida: 125, estNac: true, estVida: true, cita: 'Gn 30:11', padre: 'Jacob', madre: 'Zilpa' },
+    { n: 'Aser',     g: 'trib', nac: 2198, vida: 122, estNac: true, estVida: true, cita: 'Gn 30:13', padre: 'Jacob', madre: 'Zilpa' },
+    { n: 'Isacar',   g: 'trib', nac: 2198, vida: 122, estNac: true, estVida: true, cita: 'Gn 30:18', padre: 'Jacob', madre: 'Lea' },
+    { n: 'Zabulón',  g: 'trib', nac: 2199, vida: 114, estNac: true, estVida: true, cita: 'Gn 30:20', padre: 'Jacob', madre: 'Lea' },
+    { n: 'José',     g: 'trib', nac: 2199, vida: 110, estNac: true, cita: 'Gn 50:26', padre: 'Jacob', madre: 'Raquel',
+      nota: 'Su edad final sí consta en la Biblia: 110 años.' },
+    { n: 'Benjamín', g: 'trib', nac: 2208, vida: 125, estNac: true, estVida: true, cita: 'Gn 35:18', padre: 'Jacob', madre: 'Raquel' },
+  ];
+  PERSONAS.forEach((p, i) => { p.id = i; p.fin = p.nac + p.vida; });
+
+  const DILUVIO = 1656;
+  const USSHER = 4004;                 // creación en 4004 a.C.
+  const X_MAX = 2400;
+
+  /* ============ ESTADO ============ */
+  let modo = 'AM';                     // 'AM' | 'BC'
+  let seleccion = null;                // id de persona seleccionada
+
+  const $ = s => document.querySelector(s);
+  const colorDe = p => getComputedStyle(document.documentElement)
+    .getPropertyValue(GRUPOS.find(g => g.id === p.g).var).trim();
+  const fmtAno = am => modo === 'AM' ? `${am} AM` : `${USSHER - am} a.C.`;
+  const fmtTick = am => modo === 'AM' ? String(am) : String(USSHER - am);
+
+  /* ============ GEOMETRÍA ============ */
+  const ML = 128, MR = 34, MT = 46, MB = 8;
+  const W = 960, PITCH = 26, BARH = 17;
+  const plotW = W - ML - MR;
+  const H = MT + PERSONAS.length * PITCH + MB;
+  const X = am => ML + am / X_MAX * plotW;
+  const Y = i => MT + i * PITCH;
+
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ============ LEYENDA ============ */
+  function renderLegend() {
+    $('#legend').innerHTML = GRUPOS.map(g =>
+      `<span class="li"><span class="chip" style="background:var(${g.var})"></span>${g.nombre}</span>`
+    ).join('');
+  }
+
+  /* ============ GRÁFICO ============ */
+  let svg;
+  function renderChart() {
+    const wrap = $('#chartWrap');
+    if (svg) svg.remove();
+    svg = el('svg', { class: 'viz', viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': 'Líneas de vida superpuestas de Adán a los hijos de Jacob' });
+    wrap.appendChild(svg);
+
+    // Rejilla y eje superior
+    for (let am = 0; am <= X_MAX; am += 200) {
+      el('line', { class: 'gridline', x1: X(am), x2: X(am), y1: MT - 6, y2: H - MB }, svg);
+      el('text', { class: 'ticklabel', x: X(am), y: MT - 12, 'text-anchor': 'middle' }, svg)
+        .textContent = fmtTick(am);
+    }
+    el('text', { class: 'ticklabel', x: ML, y: 12, 'text-anchor': 'start' }, svg)
+      .textContent = modo === 'AM' ? 'Años desde la creación de Adán (Anno Mundi)' : 'Años antes de Cristo (cronología de Ussher)';
+
+    // Separadores entre grupos
+    let prevG = PERSONAS[0].g;
+    PERSONAS.forEach((p, i) => {
+      if (p.g !== prevG) {
+        const y = Y(i) - (PITCH - BARH) / 2 - 1.5;
+        el('line', { class: 'groupline', x1: 8, x2: W - 8, y1: y, y2: y }, svg);
+        prevG = p.g;
+      }
+    });
+
+    // Diluvio
+    el('line', { class: 'floodline', x1: X(DILUVIO), x2: X(DILUVIO), y1: MT - 6, y2: H - MB }, svg);
+    el('text', { class: 'floodlabel', x: X(DILUVIO) + 5, y: MT + 10 }, svg)
+      .textContent = `Diluvio · ${fmtTick(DILUVIO)}`;
+
+    // Banda de selección (se rellena al seleccionar)
+    el('g', { id: 'bandLayer' }, svg);
+
+    // Barras
+    PERSONAS.forEach((p, i) => {
+      const y = Y(i);
+      const c = colorDe(p);
+
+      const lbl = el('text', { class: 'rowlabel', 'data-id': p.id, x: ML - 8, y: y + BARH / 2 + 4,
+        'text-anchor': 'end' }, svg);
+      lbl.textContent = p.n;
+
+      const bar = el('rect', {
+        class: 'bar', 'data-id': p.id, tabindex: 0, role: 'button',
+        x: X(p.nac), y, width: X(p.fin) - X(p.nac), height: BARH,
+        rx: 4, fill: c,
+        'stroke-dasharray': p.estVida ? '4 3' : 'none',
+        stroke: p.estVida ? c : 'none', 'stroke-width': p.estVida ? 1.5 : 0,
+        'fill-opacity': p.estVida ? .55 : 1,
+        'aria-label': `${p.n}: nació ${fmtAno(p.nac)}, vivió ${p.vida} años, hasta ${fmtAno(p.fin)}`,
+      }, svg);
+      bar.addEventListener('pointerenter', ev => showTip(p, ev));
+      bar.addEventListener('pointermove', ev => showTip(p, ev));
+      bar.addEventListener('pointerleave', hideTip);
+      bar.addEventListener('focus', ev => showTip(p, ev));
+      bar.addEventListener('blur', hideTip);
+      bar.addEventListener('click', ev => { ev.stopPropagation(); toggleSel(p.id); });
+      bar.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleSel(p.id); }
+      });
+
+      const age = el('text', { class: 'agelabel', 'data-id': p.id,
+        x: X(p.fin) + 5, y: y + BARH / 2 + 4 }, svg);
+      age.textContent = (p.estVida ? '≈' : '') + p.vida + (p.n === 'Enoc' ? ' ↑' : '');
+    });
+
+    svg.addEventListener('click', () => setSel(null));
+    aplicarSeleccion();
+  }
+
+  /* ============ TOOLTIP ============ */
+  const tip = document.getElementById('tooltip');
+  function showTip(p, ev) {
+    const g = GRUPOS.find(g => g.id === p.g);
+    tip.innerHTML =
+      `<b>${p.n}</b><div class="tt-group">${g.nombre} · ${p.cita}</div>` +
+      `<div class="tt-row">Nació: <strong>${(p.estNac ? '≈' : '') + fmtAno(p.nac)}</strong></div>` +
+      `<div class="tt-row">${p.n === 'Enoc' ? 'Trasladado' : 'Murió'}: <strong>${(p.estVida || p.estNac ? '≈' : '') + fmtAno(p.fin)}</strong></div>` +
+      `<div class="tt-row">Vivió: <strong>${(p.estVida ? '≈' : '') + p.vida} años</strong></div>` +
+      (p.padre ? `<div class="tt-row">Padre: <strong>${p.padre}</strong>${p.edadPadre ? ` (a sus ${p.edadPadre} años)` : ''}${p.madre ? ` · Madre: <strong>${p.madre}</strong>` : ''}</div>` : '') +
+      (p.nota ? `<div class="tt-note">${p.nota}</div>` : '') +
+      (p.estVida ? `<div class="tt-note">Duración según tradición extrabíblica.</div>` : '');
+    tip.style.display = 'block';
+
+    const wrap = $('#chartWrap');
+    const wr = wrap.getBoundingClientRect();
+    let x = ev.clientX - wr.left + 14, y = ev.clientY - wr.top + 14;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (x + tw > wrap.clientWidth) x = ev.clientX - wr.left - tw - 12;
+    if (y + th > wrap.clientHeight) y = ev.clientY - wr.top - th - 12;
+    tip.style.left = Math.max(0, x) + 'px';
+    tip.style.top = Math.max(0, y) + 'px';
+  }
+  function hideTip() { tip.style.display = 'none'; }
+
+  /* ============ SELECCIÓN / CONTEMPORÁNEOS ============ */
+  function toggleSel(id) { setSel(seleccion === id ? null : id); }
+  function setSel(id) { seleccion = id; aplicarSeleccion(); renderPanel(); }
+
+  function aplicarSeleccion() {
+    const band = svg.querySelector('#bandLayer');
+    band.innerHTML = '';
+    const sel = seleccion == null ? null : PERSONAS[seleccion];
+    if (sel) {
+      el('rect', {
+        x: X(sel.nac), y: MT - 6, width: X(sel.fin) - X(sel.nac), height: H - MT - MB + 6,
+        fill: colorDe(sel), 'fill-opacity': .09, rx: 4,
+      }, band);
+    }
+    svg.querySelectorAll('.bar, .rowlabel').forEach(node => {
+      const p = PERSONAS[+node.dataset.id];
+      const dim = sel && !(Math.max(sel.nac, p.nac) < Math.min(sel.fin, p.fin));
+      node.classList.toggle('dim', !!dim);
+    });
+  }
+
+  function renderPanel() {
+    const panel = $('#panel');
+    if (seleccion == null) { panel.classList.remove('open'); panel.innerHTML = ''; return; }
+    const p = PERSONAS[seleccion];
+    const est = p.estNac || p.estVida;
+    const co = PERSONAS
+      .filter(q => q.id !== p.id)
+      .map(q => ({ q, anos: Math.min(p.fin, q.fin) - Math.max(p.nac, q.nac) }))
+      .filter(o => o.anos > 0)
+      .sort((a, b) => b.anos - a.anos);
+
+    panel.innerHTML =
+      `<div class="p-head"><span class="dot" style="background:${colorDe(p)}"></span>` +
+      `<h2 style="margin:0">${p.n}</h2>` +
+      `<button class="close" id="panelClose">Cerrar ✕</button></div>` +
+      `<div class="p-meta">${(p.estNac ? '≈' : '') + fmtAno(p.nac)} → ${(est ? '≈' : '') + fmtAno(p.fin)} · ` +
+      `vivió ${(p.estVida ? '≈' : '')}${p.vida} años · ${p.cita}` +
+      (p.nota ? ` · ${p.nota}` : '') + `</div>` +
+      `<h2 style="font-size:14px">Convivió con ${co.length} de los ${PERSONAS.length - 1} personajes${est ? ' (aprox.)' : ''}:</h2>` +
+      (co.length
+        ? `<div class="co-list">` + co.map(o =>
+            `<span class="co-item"><span class="chip" style="background:${colorDe(o.q)}"></span>` +
+            `${o.q.n}<span class="yrs">${o.anos} a.</span></span>`).join('') + `</div>`
+        : `<div class="co-none">No coincidió en vida con ningún otro personaje del gráfico.</div>`);
+    panel.classList.add('open');
+    $('#panelClose').onclick = () => setSel(null);
+  }
+
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') setSel(null); });
+
+  /* ============ TABLA ============ */
+  function renderTable() {
+    const rows = PERSONAS.map(p => {
+      const g = GRUPOS.find(g => g.id === p.g);
+      return `<tr>` +
+        `<td><span class="chip" style="background:var(${g.var})"></span>${p.n}</td>` +
+        `<td class="num">${(p.estNac ? '≈' : '') + p.nac}</td>` +
+        `<td class="num">${(p.estNac ? '≈' : '') + (USSHER - p.nac)}</td>` +
+        `<td class="num">${(p.estVida || p.estNac ? '≈' : '') + p.fin}</td>` +
+        `<td class="num">${(p.estVida ? '≈' : '') + p.vida}</td>` +
+        `<td>${p.cita}</td></tr>`;
+    }).join('');
+    $('#tableBox').innerHTML =
+      `<table class="data"><thead><tr>` +
+      `<th>Personaje</th><th class="num">Nació (AM)</th><th class="num">Nació (a.C.)</th>` +
+      `<th class="num">Murió (AM)</th><th class="num">Años</th><th>Referencia</th>` +
+      `</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  /* ============ CONTROLES ============ */
+  $('#modeAM').onclick = () => setModo('AM');
+  $('#modeBC').onclick = () => setModo('BC');
+  function setModo(m) {
+    modo = m;
+    $('#modeAM').classList.toggle('active', m === 'AM');
+    $('#modeBC').classList.toggle('active', m === 'BC');
+    renderChart(); renderPanel();
+  }
+
+  $('#themeBtn').onclick = () => {
+    const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('edades_theme', t);
+    document.querySelector('meta[name=theme-color]').setAttribute('content', t === 'dark' ? '#1A1D22' : '#1F3A5F');
+    renderChart(); renderPanel();  // re-lee los colores de serie
+  };
+
+  /* ============ INICIO ============ */
+  renderLegend();
+  renderChart();
+  renderTable();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
+</body>
+</html>
