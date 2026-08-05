@@ -1,5 +1,15 @@
 # Acta · Guía de puesta en marcha
 
+## Enlaces rápidos
+
+- **La app publicada**: https://obreroisamel.github.io/franklin-Ismael/acta/
+- **Activar GitHub Pages**: https://github.com/ObreroIsamel/franklin-Ismael/settings/pages
+- **Editar `config.js` desde el navegador**: https://github.com/ObreroIsamel/franklin-Ismael/edit/main/acta/config.js
+- **Crear proyecto Supabase**: https://supabase.com/dashboard
+- **Llave de AssemblyAI**: https://www.assemblyai.com/app (crear cuenta: https://www.assemblyai.com/dashboard/signup)
+- **Llave de Anthropic (Claude)**: https://console.anthropic.com/settings/keys (crear cuenta: https://console.anthropic.com)
+- **Instalar la CLI de Supabase**: https://supabase.com/docs/guides/cli
+
 La app funciona en dos modos:
 
 - **Modo demo** (sin configurar nada): abre `index.html` y toca "Probar en modo demo".
