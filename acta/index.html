@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F4C43" />
+  <title>Acta · Reuniones con IA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    /* ============ TOKENS ============ */
+    :root {
+      --teal: #0F4C43;
+      --teal-2: #12594F;
+      --gold: #9C6B1E;
+      --cream: #F4EFE6;
+
+      --bg: #F4EFE6;
+      --surface: #FBF8F2;
+      --surface-2: #F0E9DC;
+      --ink: #23262B;
+      --ink-soft: #6B6B74;
+      --line: #E0D6C4;
+      --accent: #9C6B1E;
+      --primary: #0F4C43;
+      --danger: #A33B2E;
+      --ok: #3F7A52;
+      --shadow: 0 2px 12px rgba(15, 76, 67, .08);
+      --shadow-lg: 0 8px 34px rgba(15, 76, 67, .16);
+      --radius: 16px;
+      --font-serif: Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html[data-theme="dark"] {
+      --bg: #171B1E;
+      --surface: #20262A;
+      --surface-2: #293033;
+      --ink: #ECE6DA;
+      --ink-soft: #9AA0AB;
+      --line: #333C40;
+      --accent: #C89148;
+      --primary: #4FA08F;
+      --danger: #D07162;
+      --ok: #6FAF84;
+      --cream: #20262A;
+      --shadow: 0 2px 12px rgba(0,0,0,.3);
+      --shadow-lg: 0 8px 34px rgba(0,0,0,.5);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1,h2,h3,h4 { font-family: var(--font-serif); font-weight: 600; margin: 0; letter-spacing: .2px; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; font-size: 15px; }
+    input, textarea, select { font-family: inherit; font-size: 16px; color: inherit; }
+    a { color: var(--primary); }
+
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
+      background-image:
+        radial-gradient(circle at 25% 15%, rgba(156,107,30,.04), transparent 40%),
+        radial-gradient(circle at 80% 70%, rgba(15,76,67,.05), transparent 45%);
+    }
+
+    /* ============ LAYOUT ============ */
+    .app { max-width: 680px; margin: 0 auto; position: relative; z-index: 1; min-height: 100vh; }
+    header.topbar {
+      position: sticky; top: 0; z-index: 40;
+      padding: calc(var(--safe-top) + 14px) 18px 12px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      display: flex; align-items: center; gap: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar .back { font-size: 22px; line-height: 1; padding: 4px 8px 4px 0; }
+    .topbar h1 { font-size: 21px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar .top-action { color: var(--primary); font-weight: 600; }
+
+    main { padding: 16px 18px calc(var(--safe-bottom) + 96px); }
+
+    nav.tabbar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      display: flex; justify-content: space-around;
+      max-width: 680px; margin: 0 auto;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+      padding: 8px 6px calc(var(--safe-bottom) + 8px);
+    }
+    .tabbar button {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      color: var(--ink-soft); font-size: 11px; font-weight: 600; padding: 4px 0;
+    }
+    .tabbar button .ico { font-size: 21px; }
+    .tabbar button.active { color: var(--primary); }
+
+    /* ============ COMPONENTES ============ */
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 16px; margin-bottom: 14px;
+    }
+    .card h3 { font-size: 17px; margin-bottom: 6px; }
+    .muted { color: var(--ink-soft); font-size: 13.5px; }
+    .small { font-size: 12.5px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border-radius: 12px; padding: 12px 18px; font-weight: 650; font-size: 15px;
+      background: var(--primary); color: #fff; box-shadow: var(--shadow);
+      transition: transform .08s ease, opacity .15s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn.secondary { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+    .btn.gold { background: var(--accent); }
+    .btn.danger { background: var(--danger); }
+    .btn.block { width: 100%; }
+    .btn.sm { padding: 8px 13px; font-size: 13.5px; border-radius: 10px; }
+    .btn[disabled] { opacity: .5; pointer-events: none; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 650; color: var(--ink-soft); margin-bottom: 5px; }
+    .field input, .field textarea, .field select {
+      width: 100%; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface); padding: 12px 13px; outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--primary); }
+    .field textarea { min-height: 84px; resize: vertical; }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 650;
+      background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line);
+    }
+    .chip.status-planned      { color: var(--primary); }
+    .chip.status-uploading,
+    .chip.status-transcribing,
+    .chip.status-summarizing  { color: var(--accent); }
+    .chip.status-ready        { color: var(--ok); }
+    .chip.status-error        { color: var(--danger); }
+
+    .empty { text-align: center; padding: 44px 20px; color: var(--ink-soft); }
+    .empty .big { font-size: 40px; margin-bottom: 10px; }
+
+    .section-title { font-size: 13px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--ink-soft); margin: 22px 4px 10px; }
+
+    /* lista de reuniones */
+    .meeting-card { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+    .meeting-card .row1 { display: flex; align-items: center; gap: 8px; }
+    .meeting-card .row1 h3 { flex: 1; }
+    .meeting-card .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* acciones rápidas del inicio */
+    .quick { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+    .quick button {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 14px 6px; display: flex; flex-direction: column;
+      align-items: center; gap: 6px; font-weight: 650; font-size: 13px;
+    }
+    .quick button .ico { font-size: 26px; }
+    .quick button.rec .ico { color: var(--danger); }
+
+    /* grabadora */
+    .rec-wrap { text-align: center; padding-top: 26px; }
+    .rec-timer { font-family: var(--font-serif); font-size: 56px; letter-spacing: 2px; margin: 18px 0 6px; font-variant-numeric: tabular-nums; }
+    .rec-state { color: var(--ink-soft); font-weight: 650; margin-bottom: 22px; min-height: 22px; }
+    .levels { display: flex; gap: 4px; align-items: flex-end; justify-content: center; height: 64px; margin: 10px 0 26px; }
+    .levels span { width: 7px; border-radius: 4px; background: var(--primary); height: 8px; transition: height .09s linear; }
+    .rec-buttons { display: flex; gap: 14px; justify-content: center; align-items: center; }
+    .rec-big {
+      width: 84px; height: 84px; border-radius: 50%; font-size: 30px;
+      background: var(--danger); color: #fff; box-shadow: var(--shadow-lg);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .rec-side { width: 60px; height: 60px; border-radius: 50%; font-size: 22px; background: var(--surface-2); border: 1px solid var(--line); }
+    .rec-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); margin-right: 7px; animation: blink 1.2s infinite; vertical-align: 1px; }
+    @keyframes blink { 50% { opacity: .25; } }
+
+    /* pestañas del detalle */
+    .subtabs { display: flex; gap: 6px; margin: 4px 0 16px; overflow-x: auto; }
+    .subtabs button {
+      padding: 8px 14px; border-radius: 999px; font-weight: 650; font-size: 13.5px;
+      background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap;
+    }
+    .subtabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* transcripción */
+    .utt { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px dashed var(--line); cursor: pointer; }
+    .utt:hover { background: var(--surface-2); border-radius: 8px; }
+    .utt .who { flex-shrink: 0; width: 86px; }
+    .utt .who .nm { font-weight: 700; font-size: 12.5px; display: block; }
+    .utt .who .tm { font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+    .utt p { margin: 0; font-size: 14.5px; }
+    .spk-A { color: #0F4C43; } .spk-B { color: #9C6B1E; } .spk-C { color: #5B6B7D; }
+    .spk-D { color: #7D4A6A; } .spk-E { color: #3F7A52; } .spk-F { color: #A33B2E; }
+    html[data-theme="dark"] .spk-A { color: #4FA08F; } html[data-theme="dark"] .spk-B { color: #C89148; }
+
+    /* chat */
+    .chat-log { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 14.5px; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 5px; }
+    .msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+    .msg.assistant .cite { color: var(--accent); font-weight: 700; cursor: pointer; }
+    .chat-input { display: flex; gap: 8px; }
+    .chat-input input { flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 11px 16px; background: var(--surface); outline: none; }
+    .chat-sugs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chat-sugs button { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-soft); }
+
+    /* resumen */
+    .sum-list { margin: 6px 0 0; padding-left: 20px; }
+    .sum-list li { margin-bottom: 6px; font-size: 14.5px; }
+    .task-line { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .task-line input[type="checkbox"] { width: 19px; height: 19px; margin-top: 2px; accent-color: var(--primary); }
+    .task-line .tx { flex: 1; font-size: 14.5px; }
+    .task-line .tx .who { color: var(--accent); font-weight: 650; font-size: 12.5px; }
+    .task-line.done .tx { text-decoration: line-through; color: var(--ink-soft); }
+
+    /* reproductor */
+    .player { position: sticky; top: calc(var(--safe-top) + 64px); z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; margin-bottom: 14px; }
+    .player audio { width: 100%; height: 38px; }
+
+    /* modales */
+    .modal-back {
+      position: fixed; inset: 0; z-index: 90; background: rgba(20,24,22,.45);
+      display: flex; align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    }
+    .modal {
+      background: var(--bg); width: 100%; max-width: 680px;
+      border-radius: 22px 22px 0 0; padding: 20px 18px calc(var(--safe-bottom) + 22px);
+      box-shadow: var(--shadow-lg); max-height: 86vh; overflow-y: auto;
+    }
+    .modal h2 { font-size: 19px; margin-bottom: 14px; }
+    .modal .drag { width: 42px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+
+    /* auth */
+    .auth-wrap { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 26px 22px calc(var(--safe-bottom) + 26px); max-width: 440px; margin: 0 auto; position: relative; z-index: 1; }
+    .auth-logo { text-align: center; margin-bottom: 26px; }
+    .auth-logo img { width: 84px; height: 84px; border-radius: 22px; box-shadow: var(--shadow-lg); }
+    .auth-logo h1 { font-size: 34px; margin-top: 12px; }
+    .auth-logo p { color: var(--ink-soft); margin: 4px 0 0; }
+
+    .banner { border-radius: 12px; padding: 11px 14px; font-size: 13.5px; margin-bottom: 14px; border: 1px solid var(--line); }
+    .banner.warn { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    .banner.err  { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+    .banner.info { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--safe-bottom) + 92px); z-index: 120;
+      background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px;
+      font-size: 14px; font-weight: 600; box-shadow: var(--shadow-lg);
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .toast.show { opacity: 1; }
+
+    .spin { display: inline-block; width: 15px; height: 15px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .member-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+    .member-row .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    .member-row .nm { flex: 1; font-weight: 650; font-size: 14.5px; }
+
+    .invite-code { font-family: var(--font-serif); font-size: 28px; letter-spacing: 5px; text-align: center; background: var(--surface-2); border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin: 8px 0; }
+
+    .prep-list-item { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .prep-list-item input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--surface); outline: none; font-size: 14px; }
+    .prep-list-item .rm { color: var(--danger); font-size: 18px; padding: 4px; }
+  </style>
+</head>
+<body>
+  <!-- ============ AUTENTICACIÓN ============ -->
+  <section id="view-auth" hidden>
+    <div class="auth-wrap">
+      <div class="auth-logo">
+        <img src="icon-192.png" alt="Acta" />
+        <h1>Acta</h1>
+        <p>Graba tus reuniones. La IA hace el acta.</p>
+      </div>
+      <div id="auth-banner"></div>
+      <div class="card">
+        <div class="field" id="auth-name-field" hidden>
+          <label>Tu nombre</label>
+          <input id="auth-name" type="text" autocomplete="name" placeholder="Franklin" />
+        </div>
+        <div class="field">
+          <label>Correo</label>
+          <input id="auth-email" type="email" autocomplete="email" placeholder="tu@correo.com" />
+        </div>
+        <div class="field">
+          <label>Contraseña</label>
+          <input id="auth-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button class="btn block" id="auth-submit">Entrar</button>
+        <p class="muted" style="text-align:center;margin:14px 0 0">
+          <span id="auth-alt-text">¿No tienes cuenta?</span>
+          <a href="#" id="auth-toggle">Crear cuenta</a>
+        </p>
+      </div>
+      <button class="btn secondary block" id="auth-demo">Probar en modo demo (sin cuenta)</button>
+      <p class="muted small" style="text-align:center;margin-top:14px" id="auth-config-note"></p>
+    </div>
+  </section>
+
+  <!-- ============ APP ============ -->
+  <div class="app" id="app-shell" hidden>
+    <header class="topbar">
+      <button class="back" id="top-back" hidden>‹</button>
+      <h1 id="top-title">Acta</h1>
+      <button class="top-action" id="top-action" hidden></button>
+    </header>
+
+    <main>
+      <!-- INICIO -->
+      <section id="view-home" hidden>
+        <div id="home-banner"></div>
+        <div class="quick">
+          <button class="rec" id="qa-record"><span class="ico">🎙️</span>Grabar</button>
+          <button id="qa-plan"><span class="ico">🧭</span>Planificar</button>
+          <button id="qa-upload"><span class="ico">⬆️</span>Subir audio</button>
+        </div>
+        <div id="home-list"></div>
+      </section>
+
+      <!-- TAREAS -->
+      <section id="view-tasks" hidden>
+        <div id="tasks-list"></div>
+      </section>
+
+      <!-- EQUIPO -->
+      <section id="view-team" hidden>
+        <div id="team-content"></div>
+      </section>
+
+      <!-- AJUSTES -->
+      <section id="view-settings" hidden>
+        <div class="card">
+          <h3>Perfil</h3>
+          <div class="field" style="margin-top:10px">
+            <label>Tu nombre</label>
+            <input id="set-name" type="text" />
+          </div>
+          <button class="btn sm" id="set-save-name">Guardar</button>
+        </div>
+        <div class="card">
+          <h3>Apariencia</h3>
+          <button class="btn secondary sm" id="set-theme" style="margin-top:8px">Cambiar a modo oscuro</button>
+        </div>
+        <div class="card">
+          <h3>Cuenta</h3>
+          <p class="muted" id="set-account-info"></p>
+          <button class="btn danger sm" id="set-logout" style="margin-top:8px">Cerrar sesión</button>
+        </div>
+        <p class="muted small" style="text-align:center">Acta · v1.0</p>
+      </section>
+
+      <!-- PLANIFICAR REUNIÓN -->
+      <section id="view-plan" hidden>
+        <div class="field">
+          <label>Título de la reunión</label>
+          <input id="plan-title" type="text" placeholder="Seguimiento semanal del equipo" />
+        </div>
+        <div class="field">
+          <label>Fecha y hora (opcional)</label>
+          <input id="plan-when" type="datetime-local" />
+        </div>
+        <div class="field">
+          <label>Asistentes (separados por coma)</label>
+          <input id="plan-attendees" type="text" placeholder="Franklin, Ricardo, María" />
+        </div>
+        <div class="field">
+          <label>Objetivo · ¿qué quieres lograr en esta reunión?</label>
+          <textarea id="plan-objective" placeholder="Decidir cómo repartimos los reclamos de esta semana y cerrar fechas de inspección."></textarea>
+        </div>
+        <div class="field">
+          <label>Contexto adicional (opcional)</label>
+          <textarea id="plan-notes" placeholder="Venimos atrasados con dos supplements…"></textarea>
+        </div>
+        <button class="btn gold block" id="plan-ai">✨ Generar agenda y resultados con IA</button>
+        <div id="plan-ai-result" style="margin-top:16px"></div>
+        <button class="btn block" id="plan-save" style="margin-top:16px">Guardar reunión</button>
+      </section>
+
+      <!-- GRABADORA -->
+      <section id="view-record" hidden>
+        <div class="rec-wrap">
+          <div class="field" id="rec-link-field" style="text-align:left">
+            <label>Reunión</label>
+            <select id="rec-link"></select>
+          </div>
+          <div class="field" id="rec-title-field" style="text-align:left">
+            <label>Título</label>
+            <input id="rec-title" type="text" placeholder="Reunión del equipo" />
+          </div>
+          <div class="rec-timer" id="rec-timer">00:00</div>
+          <div class="rec-state" id="rec-state">Lista para grabar</div>
+          <div class="levels" id="rec-levels"></div>
+          <div class="rec-buttons">
+            <button class="rec-side" id="rec-pause" hidden>⏸</button>
+            <button class="rec-big" id="rec-main">●</button>
+            <button class="rec-side" id="rec-stop" hidden>■</button>
+          </div>
+          <p class="muted small" style="margin-top:26px">La grabación se guarda en el dispositivo cada 5 segundos.<br/>Si la app se cierra, podrás recuperarla.</p>
+        </div>
+      </section>
+
+      <!-- DETALLE DE REUNIÓN -->
+      <section id="view-meeting" hidden>
+        <div id="mt-status"></div>
+        <div class="player" id="mt-player" hidden><audio id="mt-audio" controls preload="metadata"></audio></div>
+        <div class="subtabs" id="mt-tabs">
+          <button data-tab="resumen" class="active">Resumen</button>
+          <button data-tab="transcripcion">Transcripción</button>
+          <button data-tab="chat">Chat IA</button>
+          <button data-tab="prep">Preparación</button>
+        </div>
+        <div id="mt-body"></div>
+      </section>
+    </main>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-view="home" class="active"><span class="ico">🎙️</span>Reuniones</button>
+      <button data-view="tasks"><span class="ico">☑️</span>Tareas</button>
+      <button data-view="team"><span class="ico">👥</span>Equipo</button>
+      <button data-view="settings"><span class="ico">⚙️</span>Ajustes</button>
+    </nav>
+  </div>
+
+  <div id="modal-root"></div>
+  <div class="toast" id="toast"></div>
+
+  <input type="file" id="upload-input" accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.webm,.aac,.amr" hidden />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
